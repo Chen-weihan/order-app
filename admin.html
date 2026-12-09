@@ -486,7 +486,7 @@ function renderProducts(){
     <tr><th>品項</th><th>價格</th><th>限量</th><th>已訂</th><th>狀態</th><th></th></tr>
     ${PRODUCTS.map(p => `
     <tr>
-      <td><b>${esc(p.name)}</b><div class="hint">${esc(p.cat)}</div></td>
+      <td><b>${esc(p.name)}</b><div class="hint">${esc(p.cat)}${p.spec ? '｜' + esc(p.spec) : ''}${p.has_spicy ? '｜原味/辣味' : ''}</div></td>
       <td><input id="pp_${p.id}" type="number" value="${p.price}"></td>
       <td><input id="pl_${p.id}" type="number" value="${p.stock_limit ?? ''}" placeholder="不限"></td>
       <td>${p.sold}${p.stock_limit != null ? ` / ${p.stock_limit}` : ''}</td>

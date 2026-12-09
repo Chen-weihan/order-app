@@ -68,6 +68,11 @@ h2.cat{font-size:1.05rem; margin:22px 0 8px; color:var(--red-dark);}
 }
 .stepper button:disabled{color:#ccc;}
 .stepper .qty{width:56px; text-align:center; font-size:1.2rem; font-weight:700;}
+.per{font-size:.8rem; color:var(--muted); font-weight:400;}
+.catNote{font-size:.8rem; color:var(--muted); margin:-4px 0 10px;}
+.flRow{display:flex; align-items:center; justify-content:space-between; margin-top:10px;}
+.flName{font-size:1rem; font-weight:700;}
+.flName.hot{color:var(--red);}
 
 /* ---------- sticky bar ---------- */
 .bar{
@@ -290,6 +295,10 @@ const DEMO_PRODUCTS = [
   {id:'d5', sort:5, cat:'🥢 經典手路菜', name:'御釀膠香滷豬腳',       descr:'', price:430, stock_limit:null, sold:0, active:true},
   {id:'d6', sort:6, cat:'🥢 經典手路菜', name:'五更腸旺',             descr:'', price:290, stock_limit:null, sold:0, active:true},
   {id:'d7', sort:7, cat:'🥢 經典手路菜', name:'金湯羊肉爐',           descr:'', price:690, stock_limit:null, sold:0, active:true},
+  {id:'d11', sort:11, cat:'🥘 經典醇滷', name:'滷米血', descr:'🔥 人氣TOP', price:80, stock_limit:null, sold:0, active:true, spec:'2片', has_spicy:true},
+  {id:'d18', sort:18, cat:'🥘 經典醇滷', name:'滷牛腱心', descr:'', price:260, stock_limit:null, sold:0, active:true, spec:'180g'},
+  {id:'d23', sort:23, cat:'🍖 獨門煙燻', name:'煙燻鴨翅', descr:'🏆 銷售冠軍', price:180, stock_limit:null, sold:0, active:true, spec:'5支', has_spicy:true},
+  {id:'d33', sort:33, cat:'🌶 乾鍋麻香', name:'乾鍋米血', descr:'👨‍🍳 主廚推薦', price:130, stock_limit:null, sold:0, active:true, spec:'250g'},
 ];
 const DEMO_SETTINGS = {
   open:true, shipping_fee:230, free_threshold:3000,
@@ -329,9 +338,25 @@ async function loadData(){
   renderFormStatics();
 }
 
-/* ---------- 畫面1：菜單 ---------- */
+/* ---------- 畫面1：菜單 ----------
+   購物車 key = 商品id|口味（口味可為空字串、原味、辣味） */
+const CAT_NOTES = {
+  '🍖 獨門煙燻': '『辣味口味』產品不會有煙燻味唷！',
+  '🌶 乾鍋麻香': '主廚特製｜高雄門市限定'
+};
 function remaining(p){
   return p.stock_limit == null ? null : Math.max(p.stock_limit - p.sold, 0);
+}
+function prodTotal(id){
+  return Object.entries(cart).reduce((s, [k, q]) => k.split('|')[0] === id ? s + q : s, 0);
+}
+function stepperHTML(key, qty, plusDisabled){
+  return `
+  <div class="stepper">
+    <button onclick="chg('${key}',-1)" ${qty<=0?'disabled':''} aria-label="減少">−</button>
+    <div class="qty">${qty}</div>
+    <button onclick="chg('${key}',1)" ${plusDisabled?'disabled':''} aria-label="增加">＋</button>
+  </div>`;
 }
 function renderMenu(){
   $('noticeBox').textContent = '📢 ' + (SETTINGS.notice || '');
@@ -340,6 +365,7 @@ function renderMenu(){
   let html = '';
   cats.forEach(cat => {
     html += `<h2 class="cat">${cat}</h2>`;
+    if(CAT_NOTES[cat]) html += `<div class="catNote">${CAT_NOTES[cat]}</div>`;
     PRODUCTS.filter(p => p.cat === cat).forEach(p => {
       const rem = remaining(p);
       const out = rem !== null && rem <= 0;
@@ -348,39 +374,52 @@ function renderMenu(){
         badge = out ? '<span class="badge out">已售完</span>'
                     : `<span class="badge">限量 ${p.stock_limit} 份｜剩 ${rem} 份</span>`;
       }
-      const qty = cart[p.id] || 0;
+      const spec = p.spec ? `<span class="per">／${p.spec}</span>` : '';
+      let body = '';
+      if(out){
+        body = `<div class="rowB"><div class="price">${fmt(p.price)}${spec}</div></div>`;
+      }else if(p.has_spicy){
+        const capped = rem !== null && prodTotal(p.id) >= rem;
+        body = `<div class="rowB"><div class="price">${fmt(p.price)}${spec}</div></div>
+          <div class="flRow"><span class="flName">原味</span>${stepperHTML(p.id+'|原味', cart[p.id+'|原味']||0, capped)}</div>
+          <div class="flRow"><span class="flName hot">辣味 🌶</span>${stepperHTML(p.id+'|辣味', cart[p.id+'|辣味']||0, capped)}</div>`;
+      }else{
+        const key = p.id + '|';
+        const qty = cart[key] || 0;
+        body = `<div class="rowB">
+          <div class="price">${fmt(p.price)}${spec}</div>
+          ${stepperHTML(key, qty, rem !== null && qty >= rem)}
+        </div>`;
+      }
       html += `
       <div class="card">
         <div class="name">${p.name}${badge}</div>
         ${p.descr ? `<div class="descr">${p.descr}</div>` : ''}
-        <div class="rowB">
-          <div class="price">${fmt(p.price)}</div>
-          ${out ? '' : `
-          <div class="stepper">
-            <button onclick="chg('${p.id}',-1)" ${qty<=0?'disabled':''} aria-label="減少">−</button>
-            <div class="qty">${qty}</div>
-            <button onclick="chg('${p.id}',1)" ${rem!==null&&qty>=rem?'disabled':''} aria-label="增加">＋</button>
-          </div>`}
-        </div>
+        ${body}
       </div>`;
     });
   });
   $('productList').innerHTML = html;
   updateBar();
 }
-window.chg = function(id, d){
+window.chg = function(key, d){
+  const id = key.split('|')[0];
   const p = PRODUCTS.find(x => x.id === id);
   const rem = remaining(p);
-  let q = (cart[id] || 0) + d;
+  let q = (cart[key] || 0) + d;
   if(q < 0) q = 0;
-  if(rem !== null && q > rem) q = rem;
-  if(q === 0) delete cart[id]; else cart[id] = q;
+  if(rem !== null){
+    const others = prodTotal(id) - (cart[key] || 0);
+    if(others + q > rem) q = Math.max(rem - others, 0);
+  }
+  if(q === 0) delete cart[key]; else cart[key] = q;
   renderMenu();
 };
 function cartItems(){
-  return Object.entries(cart).map(([id, qty]) => {
+  return Object.entries(cart).map(([key, qty]) => {
+    const [id, flavor] = key.split('|');
     const p = PRODUCTS.find(x => x.id === id);
-    return {id, name:p.name, price:Number(p.price), qty};
+    return {id, flavor, name: p.name + (flavor ? `（${flavor}）` : ''), price: Number(p.price), qty};
   });
 }
 function subtotal(){ return cartItems().reduce((s,i) => s + i.price*i.qty, 0); }
@@ -534,7 +573,7 @@ $('submitBtn').addEventListener('click', async () => {
     p_method: selMethod,
     p_address: selMethod === '自取' ? '' : $('fAddr').value.trim(),
     p_pickup_date: selDate || null,
-    p_items: cartItems().map(i => ({id: i.id, qty: i.qty})),
+    p_items: cartItems().map(i => ({id: i.id, qty: i.qty, flavor: i.flavor})),
     p_note: $('fNote').value.trim()
   };
   try{
@@ -646,9 +685,13 @@ $('lkBtn').addEventListener('click', async () => {
                  placeholder="匯款後輸入帳號後五碼" style="font-size:1rem; padding:10px">
           <button class="btn main" style="margin-top:8px; padding:12px"
                   onclick="lkReport('${o.order_no}','${phone.replace(/'/g,'')}')">送出後五碼</button>
-          <div id="lkm_${o.order_no}" style="display:none; border-radius:10px; padding:10px 12px; margin-top:8px; font-weight:700; font-size:.9rem"></div>
         </div>` : ''}
         ${o.pay_last5 ? `<div class="hint" style="margin-top:6px">已回報後五碼：${o.pay_last5}</div>` : ''}
+        ${['待付款','已回報'].includes(o.status) ? `
+          <button class="btn ghost" id="lkcx_${o.order_no}" style="margin-top:10px; padding:12px; font-size:1rem"
+                  onclick="lkCancel('${o.order_no}','${phone.replace(/'/g,'')}')">✖ 取消這筆訂單</button>` : ''}
+        ${['已付款','已出貨'].includes(o.status) ? `<div class="hint" style="margin-top:8px">如需修改或取消這筆訂單，請聯絡店家</div>` : ''}
+        <div id="lkm_${o.order_no}" style="display:none; border-radius:10px; padding:10px 12px; margin-top:8px; font-weight:700; font-size:.9rem"></div>
       </div>`).join('');
   }catch(e){
     $('lkList').innerHTML = '';
@@ -670,6 +713,39 @@ window.lkReport = async function(orderNo, phone){
       if(error) throw error;
     }
     show('✅ 已收到！店家對帳後訂單就成立了', true);
+    setTimeout(() => $('lkBtn').click(), 1500);
+  }catch(e){ show('⚠️ ' + cleanErr(e)); }
+};
+/* 客人自助取消：按兩次確認，不用彈出視窗 */
+window.lkCancel = async function(orderNo, phone){
+  const b = $('lkcx_' + orderNo);
+  const box = $('lkm_' + orderNo);
+  const show = (t, ok) => {
+    box.textContent = t; box.style.display = 'block';
+    box.style.background = ok ? '#E3F2E8' : '#FDEBE6';
+    box.style.color = ok ? 'var(--ok)' : 'var(--red-dark)';
+  };
+  if(!b.dataset.arm){
+    b.dataset.arm = '1';
+    b.textContent = '❗ 再按一次，確定取消訂單';
+    b.style.background = 'var(--red)'; b.style.color = '#fff';
+    setTimeout(() => {
+      const x = $('lkcx_' + orderNo);
+      if(x && x.dataset.arm){
+        delete x.dataset.arm;
+        x.textContent = '✖ 取消這筆訂單';
+        x.style.background = ''; x.style.color = '';
+      }
+    }, 5000);
+    return;
+  }
+  try{
+    if(!DEMO){
+      const {data, error} = await sb.rpc('cancel_my_order', {p_order_no: orderNo, p_phone: phone});
+      if(error) throw error;
+      if(!data) throw new Error('這筆訂單無法取消，請聯絡店家');
+    }
+    show('✅ 訂單已取消', true);
     setTimeout(() => $('lkBtn').click(), 1500);
   }catch(e){ show('⚠️ ' + cleanErr(e)); }
 };
