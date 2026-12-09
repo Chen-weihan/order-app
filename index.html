@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>包飯店 · 過年預購</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --red:#B3382C; --red-dark:#8F2B22; --gold:#C9A227; --cream:#FBF6EE;
+  --ink:#3A2E2A; --muted:#8A7B74; --line:#EADFD2; --ok:#2E7D4F;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html{font-size:20px;}
+body{
+  margin:0; background:var(--cream); color:var(--ink);
+  font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  line-height:1.55; padding-bottom:120px;
+}
+.wrap{max-width:560px; margin:0 auto; padding:0 14px;}
+
+/* ---------- header ---------- */
+header{
+  background:linear-gradient(135deg,var(--red),var(--red-dark));
+  color:#fff; text-align:center; padding:22px 14px 18px;
+  border-bottom:4px solid var(--gold);
+}
+header h1{margin:0; font-size:1.5rem; letter-spacing:2px;}
+header .sub{font-size:.85rem; opacity:.92; margin-top:4px;}
+.lookupLink{
+  display:inline-block; margin-top:10px; color:#fff; background:rgba(255,255,255,.18);
+  border:1px solid rgba(255,255,255,.55); border-radius:99px;
+  padding:6px 18px; font-size:.85rem; text-decoration:none; cursor:pointer;
+}
+.notice{
+  background:#FFF4DC; border:1px solid #EAD9A8; color:#7A5E17;
+  border-radius:12px; padding:10px 14px; font-size:.85rem; margin:14px 0 4px;
+}
+.demoBanner{
+  background:#444; color:#fff; text-align:center; font-size:.8rem; padding:6px;
+  display:none;
+}
+
+/* ---------- steps ---------- */
+.steps{display:flex; justify-content:center; gap:6px; margin:16px 0 6px; font-size:.8rem; color:var(--muted);}
+.steps b{color:var(--red);}
+
+/* ---------- product cards ---------- */
+h2.cat{font-size:1.05rem; margin:22px 0 8px; color:var(--red-dark);}
+.card{
+  background:#fff; border:1px solid var(--line); border-radius:16px;
+  padding:16px; margin-bottom:12px; box-shadow:0 1px 4px rgba(90,60,40,.06);
+}
+.card .name{font-size:1.1rem; font-weight:700;}
+.card .descr{font-size:.85rem; color:var(--muted); margin-top:2px;}
+.card .rowB{display:flex; align-items:center; justify-content:space-between; margin-top:12px; gap:10px;}
+.price{color:var(--red); font-size:1.25rem; font-weight:800;}
+.badge{
+  display:inline-block; font-size:.75rem; font-weight:700; border-radius:99px;
+  padding:2px 10px; margin-left:8px; vertical-align:middle;
+  background:#FDEBE6; color:var(--red);
+}
+.badge.out{background:#eee; color:#999;}
+.stepper{display:flex; align-items:center; gap:0; border:2px solid var(--line); border-radius:14px; overflow:hidden; background:#fff;}
+.stepper button{
+  width:56px; height:56px; border:none; background:#F6EFE5; color:var(--red);
+  font-size:1.7rem; font-weight:700; cursor:pointer;
+}
+.stepper button:disabled{color:#ccc;}
+.stepper .qty{width:56px; text-align:center; font-size:1.2rem; font-weight:700;}
+
+/* ---------- sticky bar ---------- */
+.bar{
+  position:fixed; left:0; right:0; bottom:0; z-index:50;
+  background:#fff; border-top:2px solid var(--line);
+  padding:12px 14px calc(12px + env(safe-area-inset-bottom));
+}
+.bar .inner{max-width:560px; margin:0 auto; display:flex; align-items:center; gap:12px;}
+.bar .sum{flex:1; font-size:.9rem;}
+.bar .sum b{font-size:1.25rem; color:var(--red);}
+.btn{
+  display:block; width:100%; border:none; border-radius:14px; cursor:pointer;
+  font-size:1.15rem; font-weight:700; padding:16px; font-family:inherit;
+}
+.btn.main{background:var(--red); color:#fff;}
+.btn.main:disabled{background:#D9CFC5; color:#fff;}
+.btn.ghost{background:#fff; color:var(--red); border:2px solid var(--red);}
+.bar .btn{width:auto; min-width:150px; padding:14px 22px;}
+
+/* ---------- form ---------- */
+.screen{display:none;}
+.screen.on{display:block;}
+label.fl{display:block; font-size:.95rem; font-weight:700; margin:18px 0 6px;}
+label.fl .req{color:var(--red);}
+input.ft, textarea.ft, select.ft{
+  width:100%; font-size:1.15rem; padding:14px; border:2px solid var(--line);
+  border-radius:12px; background:#fff; font-family:inherit; color:var(--ink);
+}
+input.ft:focus, textarea.ft:focus{outline:none; border-color:var(--gold);}
+.opts{display:grid; gap:10px;}
+.opt{
+  display:block; background:#fff; border:2px solid var(--line); border-radius:14px;
+  padding:14px; cursor:pointer; position:relative;
+}
+.opt input{position:absolute; opacity:0;}
+.opt .t{font-size:1.05rem; font-weight:700;}
+.opt .d{font-size:.8rem; color:var(--muted); margin-top:2px;}
+.opt.sel{border-color:var(--red); background:#FFF8F3;}
+.opt.sel .t{color:var(--red);}
+.opt.disabled{opacity:.45; pointer-events:none;}
+.dateOpts{display:flex; flex-wrap:wrap; gap:10px;}
+.dateOpt{
+  border:2px solid var(--line); background:#fff; border-radius:12px;
+  padding:12px 16px; font-size:1.05rem; font-weight:700; cursor:pointer; font-family:inherit; color:var(--ink);
+}
+.dateOpt.sel{border-color:var(--red); color:var(--red); background:#FFF8F3;}
+.hint{font-size:.8rem; color:var(--muted); margin-top:4px;}
+.err{
+  display:none; background:#FDEBE6; color:var(--red-dark); border:1px solid #F0C4BB;
+  border-radius:12px; padding:12px 14px; margin:14px 0; font-size:.9rem;
+}
+
+/* ---------- confirm & done ---------- */
+.sumBox{background:#fff; border:1px solid var(--line); border-radius:16px; padding:16px; margin:14px 0;}
+.sumBox table{width:100%; border-collapse:collapse; font-size:.95rem;}
+.sumBox td{padding:7px 0; border-bottom:1px dashed var(--line); vertical-align:top;}
+.sumBox tr:last-child td{border-bottom:none;}
+.sumBox td.r{text-align:right; white-space:nowrap;}
+.totalRow{font-size:1.15rem; font-weight:800; color:var(--red);}
+.doneIcon{text-align:center; font-size:3rem; margin:24px 0 4px;}
+.doneTitle{text-align:center; font-size:1.3rem; font-weight:800;}
+.orderNo{
+  text-align:center; margin:14px auto; background:#fff; border:2px dashed var(--gold);
+  border-radius:16px; padding:14px; max-width:320px;
+}
+.orderNo .no{font-size:2.2rem; font-weight:900; color:var(--red); letter-spacing:4px;}
+.bankBox{
+  background:#FFF8E8; border:2px solid var(--gold); border-radius:16px;
+  padding:16px; margin:16px 0;
+}
+.bankBox .t{font-weight:800; color:#7A5E17; margin-bottom:8px;}
+.bankBox .acct{font-size:1.35rem; font-weight:900; letter-spacing:1px; word-break:break-all;}
+.copyBtn{
+  margin-top:10px; background:var(--gold); color:#fff; border:none; border-radius:10px;
+  font-size:.95rem; font-weight:700; padding:10px 18px; cursor:pointer; font-family:inherit;
+}
+.last5Box{background:#fff; border:1px solid var(--line); border-radius:16px; padding:16px; margin:16px 0;}
+input.last5{
+  width:100%; font-size:1.8rem; letter-spacing:12px; text-align:center;
+  padding:12px; border:2px solid var(--line); border-radius:12px; font-family:inherit;
+}
+.okMsg{display:none; color:var(--ok); font-weight:700; text-align:center; margin-top:10px;}
+
+/* ---------- lookup ---------- */
+.lkOrder{background:#fff; border:1px solid var(--line); border-radius:16px; padding:14px 16px; margin:12px 0;}
+.lkOrder .top{display:flex; justify-content:space-between; align-items:center; font-weight:800;}
+.st{font-size:.8rem; border-radius:99px; padding:3px 12px; font-weight:700;}
+.st.待付款{background:#FDEBE6; color:var(--red);}
+.st.已回報{background:#FFF4DC; color:#7A5E17;}
+.st.已付款{background:#E3F2E8; color:var(--ok);}
+.st.已出貨{background:#E3EDF7; color:#2B5E8C;}
+.st.已取消{background:#eee; color:#999;}
+.backLink{display:inline-block; margin:16px 0; color:var(--red); font-weight:700; cursor:pointer; text-decoration:underline; background:none; border:none; font-size:1rem; font-family:inherit;}
+.loading{text-align:center; color:var(--muted); padding:50px 0;}
+</style>
+</head>
+<body>
+
+<div class="demoBanner" id="demoBanner">🔧 預覽模式：尚未連接資料庫，下單不會真的送出</div>
+
+<header>
+  <h1>🧧 包飯店 過年預購</h1>
+  <div class="sub">群組限定 · 滷味熟食 · 年菜預購</div>
+  <a class="lookupLink" id="lookupLink">🔍 查詢我的訂單／回報匯款</a>
+</header>
+
+<div class="wrap">
+
+  <!-- ========== 畫面1：選商品 ========== -->
+  <div class="screen on" id="scrMenu">
+    <div class="notice" id="noticeBox"></div>
+    <div class="steps">① <b>選商品</b>　→　② 填資料　→　③ 完成匯款</div>
+    <div id="productList"><div class="loading">菜單載入中…</div></div>
+  </div>
+
+  <!-- ========== 畫面2：填資料 ========== -->
+  <div class="screen" id="scrForm">
+    <div class="steps">① 選商品　→　② <b>填資料</b>　→　③ 完成匯款</div>
+    <button class="backLink" data-back="scrMenu">← 回上一步（改商品）</button>
+
+    <label class="fl">訂購人姓名 <span class="req">＊</span></label>
+    <input class="ft" id="fName" placeholder="請輸入姓名" autocomplete="name">
+
+    <label class="fl">聯絡電話 <span class="req">＊</span></label>
+    <input class="ft" id="fPhone" placeholder="請輸入手機號碼" inputmode="tel" autocomplete="tel">
+
+    <label class="fl">取貨方式 <span class="req">＊</span></label>
+    <div class="opts" id="methodOpts"></div>
+
+    <div id="addrBlock" style="display:none">
+      <label class="fl" id="addrLabel">地址 <span class="req">＊</span></label>
+      <input class="ft" id="fAddr" placeholder="">
+      <div class="hint" id="addrHint"></div>
+    </div>
+
+    <div id="dateBlock">
+      <label class="fl">取貨／出貨日期 <span class="req">＊</span></label>
+      <div class="dateOpts" id="dateOpts"></div>
+    </div>
+
+    <label class="fl">備註（可不填）</label>
+    <textarea class="ft" id="fNote" rows="2" placeholder="例如：豬腳切塊"></textarea>
+
+    <div class="err" id="formErr"></div>
+    <button class="btn main" id="toConfirmBtn" style="margin:20px 0">下一步：確認訂單</button>
+  </div>
+
+  <!-- ========== 畫面3：確認 ========== -->
+  <div class="screen" id="scrConfirm">
+    <div class="steps">① 選商品　→　② 填資料　→　③ <b>確認送出</b></div>
+    <button class="backLink" data-back="scrForm">← 回上一步（改資料）</button>
+    <h2 class="cat">請確認您的訂單</h2>
+    <div class="sumBox" id="confirmBox"></div>
+    <div class="err" id="confirmErr"></div>
+    <button class="btn main" id="submitBtn">確認送出訂單</button>
+    <div class="hint" style="text-align:center; margin:10px 0 30px">送出後會顯示匯款帳號</div>
+  </div>
+
+  <!-- ========== 畫面4：完成＋匯款 ========== -->
+  <div class="screen" id="scrDone">
+    <div class="doneIcon">🎉</div>
+    <div class="doneTitle">訂單已送出！</div>
+    <div class="orderNo">
+      <div style="font-size:.85rem; color:var(--muted)">您的訂單編號</div>
+      <div class="no" id="doneNo">—</div>
+    </div>
+    <div class="sumBox" id="doneBox"></div>
+    <div class="bankBox">
+      <div class="t">💰 請匯款至以下帳戶（匯款後訂單才成立）</div>
+      <div id="bankLines"></div>
+      <div class="acct" id="bankAcct"></div>
+      <button class="copyBtn" id="copyAcctBtn">📋 複製帳號</button>
+    </div>
+    <div class="last5Box">
+      <div style="font-weight:800; margin-bottom:8px">✍️ 匯款完成後，請輸入您帳號的<span style="color:var(--red)">後五碼</span></div>
+      <input class="last5" id="doneLast5" inputmode="numeric" maxlength="5" placeholder="12345">
+      <button class="btn main" id="reportBtn" style="margin-top:12px">送出後五碼</button>
+      <div class="okMsg" id="reportOk">✅ 已收到！店家對帳後訂單就成立了</div>
+      <div class="err" id="reportErr"></div>
+      <div class="hint" style="margin-top:10px">現在不方便匯款？之後可點上方「查詢我的訂單」補填後五碼。</div>
+    </div>
+    <button class="btn ghost" id="againBtn" style="margin-bottom:30px">回到菜單</button>
+  </div>
+
+  <!-- ========== 畫面5：查詢訂單 ========== -->
+  <div class="screen" id="scrLookup">
+    <button class="backLink" data-back="scrMenu">← 回菜單</button>
+    <h2 class="cat">🔍 查詢我的訂單</h2>
+    <label class="fl">請輸入下單時填的電話</label>
+    <input class="ft" id="lkPhone" inputmode="tel" placeholder="手機號碼">
+    <button class="btn main" id="lkBtn" style="margin:16px 0">查詢</button>
+    <div class="err" id="lkErr"></div>
+    <div id="lkList"></div>
+  </div>
+
+</div>
+
+<!-- 底部合計列（只在畫面1） -->
+<div class="bar" id="menuBar">
+  <div class="inner">
+    <div class="sum">已選 <b id="barCount">0</b> 項<br>合計 <b id="barTotal">$0</b></div>
+    <button class="btn main" id="toFormBtn" disabled>下一步 →</button>
+  </div>
+</div>
+
+<script>
+/* =====================================================
+   雲端資料層 — Supabase（與庫存/製程 app 共用專案）
+   ===================================================== */
+const SUPABASE_URL = 'https://dtlwettqrimzkdlapuam.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_inNHkvtSYN_rZQxn6vLRjw_ZhC9DOc3'; // 公開訪客鑰匙，安全性由 RLS 把關
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let DEMO = false;
+const DEMO_PRODUCTS = [
+  {id:'d1', sort:1, cat:'🍲 年節燉湯',   name:'金華火腿干貝燉雞湯',   descr:'✨ 群組限定優惠價', price:1500, stock_limit:50,  sold:12, active:true},
+  {id:'d2', sort:2, cat:'🍲 年節燉湯',   name:'百菇黑蒜燉黑羽土雞湯', descr:'✨ 群組限定優惠價', price:1400, stock_limit:50,  sold:3,  active:true},
+  {id:'d3', sort:3, cat:'🍱 祭拜必備',   name:'包飯店三牲拜拜組',     descr:'黑羽土雞全雞、富貴魚、鹹豬肉（省去備料麻煩，誠意滿分！）', price:1300, stock_limit:null, sold:0, active:true},
+  {id:'d4', sort:4, cat:'🔥 圍爐熱銷',   name:'豪華百福聚佛跳牆',     descr:'✨ 群組限定優惠價', price:1300, stock_limit:100, sold:97, active:true},
+  {id:'d5', sort:5, cat:'🥢 經典手路菜', name:'御釀膠香滷豬腳',       descr:'', price:430, stock_limit:null, sold:0, active:true},
+  {id:'d6', sort:6, cat:'🥢 經典手路菜', name:'五更腸旺',             descr:'', price:290, stock_limit:null, sold:0, active:true},
+  {id:'d7', sort:7, cat:'🥢 經典手路菜', name:'金湯羊肉爐',           descr:'', price:690, stock_limit:null, sold:0, active:true},
+];
+const DEMO_SETTINGS = {
+  open:true, shipping_fee:230, free_threshold:3000,
+  bank_info:{bank:'（示範）某某銀行 812', account:'1234-5678-901234', holder:'包飯店'},
+  pickup_address:'高雄市○○區○○路 00 號（示範地址）',
+  pickup_dates:['2027-02-01','2027-02-02','2027-02-03','2027-02-04'],
+  notice:'下單後請完成匯款並回報帳號後五碼，店家對帳完成後訂單才算成立。'
+};
+
+let PRODUCTS = [];
+let SETTINGS = {};
+let cart = {};            // id -> qty
+let lastOrder = null;     // {order_no, phone, ...}
+
+const $ = id => document.getElementById(id);
+const fmt = n => '$' + Number(n).toLocaleString('zh-TW');
+
+/* ---------- 載入資料 ---------- */
+async function loadData(){
+  try{
+    const [{data:prods, error:e1}, {data:sets, error:e2}] = await Promise.all([
+      sb.from('order_products').select('*').eq('active', true).order('sort'),
+      sb.from('order_settings').select('*')
+    ]);
+    if(e1 || e2) throw (e1 || e2);
+    if(!prods || prods.length === 0) throw new Error('no products');
+    PRODUCTS = prods;
+    SETTINGS = {};
+    (sets || []).forEach(r => SETTINGS[r.key] = r.value);
+  }catch(err){
+    DEMO = true;
+    $('demoBanner').style.display = 'block';
+    PRODUCTS = DEMO_PRODUCTS;
+    SETTINGS = DEMO_SETTINGS;
+  }
+  renderMenu();
+  renderFormStatics();
+}
+
+/* ---------- 畫面1：菜單 ---------- */
+function remaining(p){
+  return p.stock_limit == null ? null : Math.max(p.stock_limit - p.sold, 0);
+}
+function renderMenu(){
+  $('noticeBox').textContent = '📢 ' + (SETTINGS.notice || '');
+  const cats = [];
+  PRODUCTS.forEach(p => { if(!cats.includes(p.cat)) cats.push(p.cat); });
+  let html = '';
+  cats.forEach(cat => {
+    html += `<h2 class="cat">${cat}</h2>`;
+    PRODUCTS.filter(p => p.cat === cat).forEach(p => {
+      const rem = remaining(p);
+      const out = rem !== null && rem <= 0;
+      let badge = '';
+      if(rem !== null){
+        badge = out ? '<span class="badge out">已售完</span>'
+                    : `<span class="badge">限量 ${p.stock_limit} 份｜剩 ${rem} 份</span>`;
+      }
+      const qty = cart[p.id] || 0;
+      html += `
+      <div class="card">
+        <div class="name">${p.name}${badge}</div>
+        ${p.descr ? `<div class="descr">${p.descr}</div>` : ''}
+        <div class="rowB">
+          <div class="price">${fmt(p.price)}</div>
+          ${out ? '' : `
+          <div class="stepper">
+            <button onclick="chg('${p.id}',-1)" ${qty<=0?'disabled':''} aria-label="減少">−</button>
+            <div class="qty">${qty}</div>
+            <button onclick="chg('${p.id}',1)" ${rem!==null&&qty>=rem?'disabled':''} aria-label="增加">＋</button>
+          </div>`}
+        </div>
+      </div>`;
+    });
+  });
+  $('productList').innerHTML = html;
+  updateBar();
+}
+window.chg = function(id, d){
+  const p = PRODUCTS.find(x => x.id === id);
+  const rem = remaining(p);
+  let q = (cart[id] || 0) + d;
+  if(q < 0) q = 0;
+  if(rem !== null && q > rem) q = rem;
+  if(q === 0) delete cart[id]; else cart[id] = q;
+  renderMenu();
+};
+function cartItems(){
+  return Object.entries(cart).map(([id, qty]) => {
+    const p = PRODUCTS.find(x => x.id === id);
+    return {id, name:p.name, price:Number(p.price), qty};
+  });
+}
+function subtotal(){ return cartItems().reduce((s,i) => s + i.price*i.qty, 0); }
+function updateBar(){
+  const items = cartItems();
+  const count = items.reduce((s,i) => s + i.qty, 0);
+  $('barCount').textContent = count;
+  $('barTotal').textContent = fmt(subtotal());
+  $('toFormBtn').disabled = count === 0;
+}
+
+/* ---------- 切換畫面 ---------- */
+function show(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('on'));
+  $(id).classList.add('on');
+  $('menuBar').style.display = (id === 'scrMenu') ? 'block' : 'none';
+  document.body.style.paddingBottom = (id === 'scrMenu') ? '120px' : '20px';
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('[data-back]').forEach(b =>
+  b.addEventListener('click', () => show(b.dataset.back)));
+
+/* ---------- 畫面2：填資料 ---------- */
+const METHODS = [
+  {v:'自取',       t:'🏠 自取',        d:() => `到店自取，不用運費${SETTINGS.pickup_address ? '｜' + SETTINGS.pickup_address : ''}`},
+  {v:'外送',       t:'🛵 外送到府',    d:() => `限高雄地區，滿 ${fmt(freeTh())} 免費外送`, needAmt:true},
+  {v:'黑貓宅配',   t:'🚚 黑貓宅配',    d:() => `滿 ${fmt(freeTh())} 免運，未滿加運費 ${fmt(fee())}`},
+  {v:'7-11店到店', t:'🏪 7-11 店到店', d:() => `滿 ${fmt(freeTh())} 免運，未滿加運費 ${fmt(fee())}`},
+];
+function fee(){ return Number(SETTINGS.shipping_fee ?? 230); }
+function freeTh(){ return Number(SETTINGS.free_threshold ?? 3000); }
+let selMethod = '';
+let selDate = '';
+
+function renderFormStatics(){
+  // 日期
+  const dates = SETTINGS.pickup_dates || [];
+  $('dateOpts').innerHTML = dates.map(d => {
+    const dt = new Date(d + 'T00:00:00');
+    const w = '日一二三四五六'[dt.getDay()];
+    return `<button type="button" class="dateOpt" data-d="${d}">${dt.getMonth()+1}/${dt.getDate()}（${w}）</button>`;
+  }).join('');
+  document.querySelectorAll('.dateOpt').forEach(b => b.addEventListener('click', () => {
+    selDate = b.dataset.d;
+    document.querySelectorAll('.dateOpt').forEach(x => x.classList.toggle('sel', x === b));
+  }));
+}
+function renderMethods(){
+  const st = subtotal();
+  $('methodOpts').innerHTML = METHODS.map(m => {
+    const disabled = m.needAmt && st < freeTh();
+    const extra = disabled ? `<div class="d" style="color:var(--red)">滿 ${fmt(freeTh())} 才能外送（目前 ${fmt(st)}）</div>` : '';
+    return `
+    <label class="opt ${selMethod===m.v?'sel':''} ${disabled?'disabled':''}">
+      <input type="radio" name="method" value="${m.v}" ${selMethod===m.v?'checked':''} ${disabled?'disabled':''}>
+      <div class="t">${m.t}</div>
+      <div class="d">${m.d()}</div>${extra}
+    </label>`;
+  }).join('');
+  document.querySelectorAll('#methodOpts input').forEach(r => r.addEventListener('change', () => {
+    selMethod = r.value;
+    renderMethods();
+    renderAddr();
+  }));
+}
+function renderAddr(){
+  const blk = $('addrBlock');
+  if(selMethod === '外送' || selMethod === '黑貓宅配'){
+    blk.style.display = 'block';
+    $('addrLabel').innerHTML = '收件地址 <span class="req">＊</span>';
+    $('fAddr').placeholder = '請輸入完整地址';
+    $('addrHint').textContent = selMethod === '外送' ? '限高雄地區' : '';
+  }else if(selMethod === '7-11店到店'){
+    blk.style.display = 'block';
+    $('addrLabel').innerHTML = '7-11 門市名稱 <span class="req">＊</span>';
+    $('fAddr').placeholder = '例如：高雄〇〇門市';
+    $('addrHint').textContent = '請填取貨的 7-11 門市名稱（可加店號更保險）';
+  }else{
+    blk.style.display = 'none';
+  }
+}
+$('toFormBtn').addEventListener('click', () => {
+  renderMethods(); renderAddr();
+  show('scrForm');
+});
+
+/* ---------- 畫面3：確認 ---------- */
+function shippingOf(method, st){
+  if(method === '黑貓宅配' || method === '7-11店到店')
+    return st >= freeTh() ? 0 : fee();
+  return 0;
+}
+function validateForm(){
+  const name = $('fName').value.trim();
+  const phone = $('fPhone').value.trim();
+  if(!name) return '請填寫訂購人姓名';
+  if(!/^[0-9\-() ]{8,}$/.test(phone)) return '請填寫正確的聯絡電話';
+  if(!selMethod) return '請選擇取貨方式';
+  if((selMethod === '外送' || selMethod === '黑貓宅配' || selMethod === '7-11店到店') && !$('fAddr').value.trim())
+    return selMethod === '7-11店到店' ? '請填寫 7-11 門市名稱' : '請填寫收件地址';
+  if((SETTINGS.pickup_dates || []).length > 0 && !selDate) return '請選擇取貨／出貨日期';
+  return '';
+}
+function fmtDate(d){
+  if(!d) return '—';
+  const dt = new Date(d + 'T00:00:00');
+  return `${dt.getMonth()+1}/${dt.getDate()}（${'日一二三四五六'[dt.getDay()]}）`;
+}
+function orderSummaryHTML(items, st, ship, info){
+  let rows = items.map(i =>
+    `<tr><td>${i.name} × ${i.qty}</td><td class="r">${fmt(i.price * i.qty)}</td></tr>`).join('');
+  rows += `<tr><td>運費</td><td class="r">${ship > 0 ? fmt(ship) : '免運'}</td></tr>`;
+  rows += `<tr class="totalRow"><td>總計</td><td class="r">${fmt(st + ship)}</td></tr>`;
+  let infoRows = '';
+  if(info){
+    infoRows = `
+    <tr><td>訂購人</td><td class="r">${info.name}</td></tr>
+    <tr><td>電話</td><td class="r">${info.phone}</td></tr>
+    <tr><td>取貨方式</td><td class="r">${info.method}</td></tr>
+    ${info.address ? `<tr><td>${info.method==='7-11店到店'?'門市':'地址'}</td><td class="r">${info.address}</td></tr>` : ''}
+    <tr><td>日期</td><td class="r">${fmtDate(info.date)}</td></tr>
+    ${info.note ? `<tr><td>備註</td><td class="r">${info.note}</td></tr>` : ''}`;
+  }
+  return `<table>${rows}${infoRows}</table>`;
+}
+$('toConfirmBtn').addEventListener('click', () => {
+  const err = validateForm();
+  const errBox = $('formErr');
+  if(err){ errBox.textContent = '⚠️ ' + err; errBox.style.display = 'block'; return; }
+  errBox.style.display = 'none';
+  const items = cartItems();
+  const st = subtotal();
+  const ship = shippingOf(selMethod, st);
+  $('confirmBox').innerHTML = orderSummaryHTML(items, st, ship, {
+    name: $('fName').value.trim(), phone: $('fPhone').value.trim(),
+    method: selMethod, address: $('fAddr').value.trim(),
+    date: selDate, note: $('fNote').value.trim()
+  });
+  show('scrConfirm');
+});
+
+/* ---------- 送出 ---------- */
+$('submitBtn').addEventListener('click', async () => {
+  const btn = $('submitBtn');
+  const errBox = $('confirmErr');
+  errBox.style.display = 'none';
+  btn.disabled = true; btn.textContent = '送出中…';
+  const payload = {
+    p_name: $('fName').value.trim(),
+    p_phone: $('fPhone').value.trim(),
+    p_method: selMethod,
+    p_address: $('fAddr').value.trim(),
+    p_pickup_date: selDate || null,
+    p_items: cartItems().map(i => ({id: i.id, qty: i.qty})),
+    p_note: $('fNote').value.trim()
+  };
+  try{
+    let result;
+    if(DEMO){
+      await new Promise(r => setTimeout(r, 500));
+      const st = subtotal(), ship = shippingOf(selMethod, st);
+      result = {order_no:'001', subtotal:st, shipping:ship, total:st+ship};
+    }else{
+      const {data, error} = await sb.rpc('place_order', payload);
+      if(error) throw error;
+      result = data;
+    }
+    lastOrder = {...result, phone: payload.p_phone, items: cartItems(),
+                 method: selMethod, address: payload.p_address, date: selDate,
+                 name: payload.p_name, note: payload.p_note};
+    renderDone();
+    cart = {};
+    show('scrDone');
+  }catch(e){
+    errBox.textContent = '⚠️ ' + cleanErr(e);
+    errBox.style.display = 'block';
+    loadData(); // 重新載入庫存（可能剛好被訂走）
+  }finally{
+    btn.disabled = false; btn.textContent = '確認送出訂單';
+  }
+});
+function cleanErr(e){
+  const m = (e && e.message) || String(e);
+  return m.replace(/^.*?exception[: ]*/i, '');
+}
+
+/* ---------- 畫面4：完成 ---------- */
+function renderDone(){
+  $('doneNo').textContent = lastOrder.order_no;
+  $('doneBox').innerHTML = orderSummaryHTML(lastOrder.items, lastOrder.subtotal, lastOrder.shipping, {
+    name: lastOrder.name, phone: lastOrder.phone, method: lastOrder.method,
+    address: lastOrder.address, date: lastOrder.date, note: lastOrder.note
+  });
+  const b = SETTINGS.bank_info || {};
+  $('bankLines').innerHTML = `${b.bank || ''}${b.holder ? '｜戶名：' + b.holder : ''}`;
+  $('bankAcct').textContent = b.account || '';
+  $('doneLast5').value = '';
+  $('reportOk').style.display = 'none';
+  $('reportErr').style.display = 'none';
+}
+$('copyAcctBtn').addEventListener('click', async () => {
+  try{
+    await navigator.clipboard.writeText(($('bankAcct').textContent || '').replace(/[^0-9]/g,''));
+    $('copyAcctBtn').textContent = '✅ 已複製';
+    setTimeout(() => $('copyAcctBtn').textContent = '📋 複製帳號', 2000);
+  }catch(e){}
+});
+$('reportBtn').addEventListener('click', async () => {
+  const v = $('doneLast5').value.trim();
+  const errBox = $('reportErr');
+  errBox.style.display = 'none';
+  if(!/^\d{5}$/.test(v)){
+    errBox.textContent = '⚠️ 請輸入 5 位數字'; errBox.style.display = 'block'; return;
+  }
+  try{
+    if(!DEMO){
+      const {data, error} = await sb.rpc('report_last5',
+        {p_order_no: lastOrder.order_no, p_phone: lastOrder.phone, p_last5: v});
+      if(error) throw error;
+      if(!data) throw new Error('找不到訂單，請確認電話是否正確');
+    }
+    $('reportOk').style.display = 'block';
+  }catch(e){
+    errBox.textContent = '⚠️ ' + cleanErr(e); errBox.style.display = 'block';
+  }
+});
+$('againBtn').addEventListener('click', () => { renderMenu(); show('scrMenu'); });
+
+/* ---------- 畫面5：查詢 ---------- */
+$('lookupLink').addEventListener('click', () => { show('scrLookup'); });
+$('lkBtn').addEventListener('click', async () => {
+  const phone = $('lkPhone').value.trim();
+  const errBox = $('lkErr');
+  errBox.style.display = 'none';
+  $('lkList').innerHTML = '<div class="loading">查詢中…</div>';
+  try{
+    let orders;
+    if(DEMO){
+      orders = [{order_no:'001', status:'待付款', method:'自取', pickup_date:'2027-02-01',
+        items:[{name:'御釀膠香滷豬腳', price:430, qty:2}], subtotal:860, shipping:0, total:860, pay_last5:''}];
+    }else{
+      const {data, error} = await sb.rpc('my_orders', {p_phone: phone});
+      if(error) throw error;
+      orders = data || [];
+    }
+    if(orders.length === 0){
+      $('lkList').innerHTML = '<div class="loading">查不到訂單，請確認電話是否和下單時填的一樣</div>';
+      return;
+    }
+    $('lkList').innerHTML = orders.map(o => `
+      <div class="lkOrder">
+        <div class="top">
+          <span>訂單 ${o.order_no}</span>
+          <span class="st ${o.status}">${o.status}</span>
+        </div>
+        <div style="font-size:.9rem; margin-top:6px">
+          ${(o.items||[]).map(i => `${i.name} × ${i.qty}`).join('、')}<br>
+          ${o.method}｜${fmtDate(o.pickup_date)}｜<b style="color:var(--red)">${fmt(o.total)}</b>
+        </div>
+        ${o.status === '待付款' && !o.pay_last5 ? `
+        <div style="margin-top:10px">
+          <input class="ft" id="lk5_${o.order_no}" inputmode="numeric" maxlength="5"
+                 placeholder="匯款後輸入帳號後五碼" style="font-size:1rem; padding:10px">
+          <button class="btn main" style="margin-top:8px; padding:12px"
+                  onclick="lkReport('${o.order_no}','${phone.replace(/'/g,'')}')">送出後五碼</button>
+        </div>` : ''}
+        ${o.pay_last5 ? `<div class="hint" style="margin-top:6px">已回報後五碼：${o.pay_last5}</div>` : ''}
+      </div>`).join('');
+  }catch(e){
+    $('lkList').innerHTML = '';
+    errBox.textContent = '⚠️ ' + cleanErr(e); errBox.style.display = 'block';
+  }
+});
+window.lkReport = async function(orderNo, phone){
+  const v = ($('lk5_' + orderNo).value || '').trim();
+  if(!/^\d{5}$/.test(v)){ alert('請輸入 5 位數字'); return; }
+  try{
+    if(!DEMO){
+      const {data, error} = await sb.rpc('report_last5', {p_order_no: orderNo, p_phone: phone, p_last5: v});
+      if(error) throw error;
+    }
+    alert('✅ 已收到！店家對帳後訂單就成立了');
+    $('lkBtn').click();
+  }catch(e){ alert('⚠️ ' + cleanErr(e)); }
+};
+
+loadData();
+</script>
+</body>
+</html>

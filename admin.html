@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>包飯店 · 訂單後台</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --red:#B3382C; --red-dark:#8F2B22; --gold:#C9A227; --cream:#FBF6EE;
+  --ink:#3A2E2A; --muted:#8A7B74; --line:#EADFD2; --ok:#2E7D4F;
+}
+*{box-sizing:border-box;}
+body{
+  margin:0; background:var(--cream); color:var(--ink); font-size:16px;
+  font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif; line-height:1.5;
+}
+.wrap{max-width:1000px; margin:0 auto; padding:0 14px 60px;}
+header{
+  background:linear-gradient(135deg,var(--red),var(--red-dark)); color:#fff;
+  padding:14px; display:flex; align-items:center; justify-content:space-between;
+  border-bottom:3px solid var(--gold);
+}
+header h1{margin:0; font-size:1.15rem;}
+header button{background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.5);
+  color:#fff; border-radius:8px; padding:6px 14px; cursor:pointer; font-family:inherit;}
+
+/* tabs */
+.tabs{display:flex; gap:8px; margin:16px 0; flex-wrap:wrap;}
+.tab{border:2px solid var(--line); background:#fff; border-radius:10px; padding:9px 18px;
+  font-size:1rem; font-weight:700; cursor:pointer; font-family:inherit; color:var(--ink);}
+.tab.on{border-color:var(--red); color:var(--red); background:#FFF8F3;}
+.pane{display:none;} .pane.on{display:block;}
+
+/* chips & toolbar */
+.toolbar{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px;}
+.chip{border:1.5px solid var(--line); background:#fff; border-radius:99px; padding:6px 14px;
+  font-size:.9rem; cursor:pointer; font-family:inherit; color:var(--ink);}
+.chip.on{border-color:var(--red); color:var(--red); background:#FFF8F3; font-weight:700;}
+.toolbar input{border:1.5px solid var(--line); border-radius:10px; padding:8px 12px;
+  font-size:.95rem; font-family:inherit; min-width:180px;}
+.toolbar .spacer{flex:1;}
+.abtn{border:none; border-radius:10px; padding:9px 16px; font-size:.9rem; font-weight:700;
+  cursor:pointer; font-family:inherit; background:var(--red); color:#fff;}
+.abtn.gray{background:#8A7B74;}
+.abtn.gold{background:var(--gold);}
+
+/* order cards */
+.ocard{background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:10px;}
+.ocard .top{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center;}
+.ocard .no{font-size:1.15rem; font-weight:900; color:var(--red);}
+.st{font-size:.8rem; border-radius:99px; padding:3px 12px; font-weight:700;}
+.st.待付款{background:#FDEBE6; color:var(--red);}
+.st.已回報{background:#FFF4DC; color:#7A5E17;}
+.st.已付款{background:#E3F2E8; color:var(--ok);}
+.st.已出貨{background:#E3EDF7; color:#2B5E8C;}
+.st.已取消{background:#eee; color:#999;}
+.ocard .meta{font-size:.9rem; color:var(--muted); margin-top:4px;}
+.ocard .items{font-size:.95rem; margin-top:6px;}
+.ocard .money{font-weight:800; color:var(--red);}
+.ocard .acts{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;}
+.ocard .acts button{border:1.5px solid var(--line); background:#fff; border-radius:9px;
+  padding:7px 13px; font-size:.85rem; cursor:pointer; font-family:inherit; font-weight:700;}
+.ocard .acts .ok{border-color:var(--ok); color:var(--ok);}
+.ocard .acts .ship{border-color:#2B5E8C; color:#2B5E8C;}
+.ocard .acts .cancel{border-color:#bbb; color:#999;}
+.ocard .acts .print{border-color:var(--gold); color:#7A5E17;}
+.last5{background:#FFF4DC; border-radius:8px; padding:2px 10px; font-weight:800; letter-spacing:2px;}
+
+/* tables */
+table.tbl{width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line);
+  border-radius:12px; overflow:hidden; font-size:.95rem;}
+.tbl th{background:#F6EFE5; text-align:left; padding:10px 12px; font-size:.85rem;}
+.tbl td{padding:10px 12px; border-top:1px solid var(--line);}
+.tbl input{border:1.5px solid var(--line); border-radius:8px; padding:6px 8px; font-size:.95rem;
+  font-family:inherit; width:90px;}
+
+/* settings */
+.sform label{display:block; font-weight:700; margin:16px 0 6px; font-size:.95rem;}
+.sform input, .sform textarea{width:100%; max-width:480px; border:1.5px solid var(--line);
+  border-radius:10px; padding:10px 12px; font-size:1rem; font-family:inherit;}
+.hint{font-size:.8rem; color:var(--muted); margin-top:3px;}
+.switch{display:inline-flex; align-items:center; gap:10px; cursor:pointer; font-weight:700;}
+.switch input{width:auto; transform:scale(1.6); margin:0 6px;}
+
+/* login */
+#loginScr{max-width:360px; margin:80px auto; background:#fff; border:1px solid var(--line);
+  border-radius:16px; padding:30px; text-align:center;}
+#loginScr input{width:100%; border:1.5px solid var(--line); border-radius:10px; padding:12px;
+  font-size:1rem; margin-top:10px; font-family:inherit;}
+#loginScr button{width:100%; margin-top:16px;}
+.err{color:var(--red); font-size:.9rem; margin-top:10px; display:none;}
+.loading{text-align:center; color:var(--muted); padding:40px 0;}
+.statGrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; margin-bottom:16px;}
+.statCard{background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px;}
+.statCard .n{font-size:.85rem; color:var(--muted);}
+.statCard .v{font-size:1.4rem; font-weight:900; color:var(--red);}
+.statCard .s{font-size:.8rem; color:var(--muted);}
+
+/* ---------- 列印 ---------- */
+#printArea{display:none;}
+@media print{
+  body *{visibility:hidden;}
+  #printArea, #printArea *{visibility:visible;}
+  #printArea{display:block; position:absolute; top:0; left:0; width:100%;}
+  @page{size:A4; margin:15mm;}
+}
+#printArea{font-size:12pt; color:#000;}
+#printArea h1{text-align:center; font-size:16pt; margin:0 0 2mm;}
+#printArea .psub{text-align:center; font-size:10pt; margin-bottom:6mm;}
+#printArea table{width:100%; border-collapse:collapse; margin:4mm 0;}
+#printArea th, #printArea td{border:1px solid #000; padding:2.5mm 3mm; font-size:11pt; text-align:left;}
+#printArea th{background:#f0f0f0;}
+#printArea .r{text-align:right;}
+#printArea .meta td{border:none; padding:1mm 0; font-size:11pt;}
+#printArea .total{font-size:13pt; font-weight:900;}
+#printArea .foot{margin-top:8mm; font-size:10pt;}
+#printArea .orderBlock{page-break-after:always;}
+#printArea .orderBlock:last-child{page-break-after:auto;}
+</style>
+</head>
+<body>
+
+<!-- 登入 -->
+<div id="loginScr">
+  <h2 style="margin:0 0 4px">🧧 包飯店 訂單後台</h2>
+  <div class="hint">使用與庫存系統相同的帳號</div>
+  <input id="lgEmail" type="email" placeholder="Email" autocomplete="username">
+  <input id="lgPw" type="password" placeholder="密碼" autocomplete="current-password">
+  <button class="abtn" id="lgBtn">登入</button>
+  <div class="err" id="lgErr"></div>
+</div>
+
+<!-- 主畫面 -->
+<div id="appScr" style="display:none">
+<header>
+  <h1>🧧 包飯店 訂單後台</h1>
+  <button id="logoutBtn">登出</button>
+</header>
+<div class="wrap">
+  <div class="tabs">
+    <button class="tab on" data-pane="paneOrders">📋 訂單</button>
+    <button class="tab" data-pane="paneStats">📊 生產統計</button>
+    <button class="tab" data-pane="paneProducts">🏷️ 商品</button>
+    <button class="tab" data-pane="paneSettings">⚙️ 設定</button>
+  </div>
+
+  <!-- ===== 訂單 ===== -->
+  <div class="pane on" id="paneOrders">
+    <div class="toolbar">
+      <span id="statusChips"></span>
+      <input id="searchBox" placeholder="搜尋姓名／電話／單號">
+      <span class="spacer"></span>
+      <button class="abtn gold" id="printListBtn">🖨 列印訂單總表</button>
+      <button class="abtn gray" id="csvBtn">⬇️ 匯出 Excel(CSV)</button>
+    </div>
+    <div id="orderList"><div class="loading">載入中…</div></div>
+  </div>
+
+  <!-- ===== 統計 ===== -->
+  <div class="pane" id="paneStats">
+    <div class="toolbar">
+      <label class="switch"><input type="checkbox" id="statsPaidOnly"> 只算「已付款／已出貨」的訂單</label>
+      <span class="spacer"></span>
+      <button class="abtn gold" id="printStatsBtn">🖨 列印生產統計</button>
+    </div>
+    <div class="statGrid" id="statTop"></div>
+    <div id="statsTable"></div>
+  </div>
+
+  <!-- ===== 商品 ===== -->
+  <div class="pane" id="paneProducts">
+    <div class="hint" style="margin-bottom:10px">改完價格／限量直接按「儲存」。下架 = 客人看不到這個商品。</div>
+    <div id="productTable"><div class="loading">載入中…</div></div>
+  </div>
+
+  <!-- ===== 設定 ===== -->
+  <div class="pane" id="paneSettings">
+    <div class="sform">
+      <label class="switch"><input type="checkbox" id="setOpen"> 開放接單（關掉後客人無法下單）</label>
+      <label>銀行名稱（含代碼）</label>
+      <input id="setBank" placeholder="例如：中國信託 822">
+      <label>匯款帳號</label>
+      <input id="setAcct" placeholder="例如：1234-5678-901234">
+      <label>戶名（可不填）</label>
+      <input id="setHolder">
+      <label>自取地點與時間</label>
+      <textarea id="setPickup" rows="2" placeholder="例如：高雄市〇〇區〇〇路00號，每日 10:00–18:00"></textarea>
+      <label>取貨／出貨日期（一行一個，格式 2027-02-01）</label>
+      <textarea id="setDates" rows="4"></textarea>
+      <label>運費（黑貓／7-11 未滿額時）</label>
+      <input id="setFee" type="number" inputmode="numeric">
+      <label>免運／外送門檻</label>
+      <input id="setFree" type="number" inputmode="numeric">
+      <label>頁面上方的公告文字</label>
+      <textarea id="setNotice" rows="2"></textarea>
+      <br><br>
+      <button class="abtn" id="saveSettingsBtn">💾 儲存設定</button>
+      <span class="hint" id="saveMsg" style="margin-left:10px"></span>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- 列印區 -->
+<div id="printArea"></div>
+
+<script>
+const SUPABASE_URL = 'https://dtlwettqrimzkdlapuam.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_inNHkvtSYN_rZQxn6vLRjw_ZhC9DOc3';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const DEMO = new URLSearchParams(location.search).get('demo') === '1';
+const $ = id => document.getElementById(id);
+const fmt = n => '$' + Number(n).toLocaleString('zh-TW');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+let ORDERS = [], PRODUCTS = [], SETTINGS = {};
+let filterStatus = '全部';
+
+const DEMO_ORDERS = [
+  {id:'o1', order_no:'001', cust_name:'王大明', phone:'0912345678', method:'自取', address:'',
+   pickup_date:'2027-02-01', items:[{name:'金華火腿干貝燉雞湯', price:1500, qty:1},{name:'御釀膠香滷豬腳', price:430, qty:2}],
+   subtotal:2360, shipping:0, total:2360, pay_last5:'54321', status:'已回報', note:'', created_at:'2026-12-09T10:00:00Z'},
+  {id:'o2', order_no:'002', cust_name:'李小華', phone:'0987654321', method:'黑貓宅配', address:'台北市中正區○○路1號',
+   pickup_date:'2027-02-02', items:[{name:'豪華百福聚佛跳牆', price:1300, qty:1}],
+   subtotal:1300, shipping:230, total:1530, pay_last5:'', status:'待付款', note:'下午收件', created_at:'2026-12-09T11:00:00Z'},
+  {id:'o3', order_no:'003', cust_name:'陳美麗', phone:'0955555555', method:'外送', address:'高雄市左營區○○路2號',
+   pickup_date:'2027-02-03', items:[{name:'百菇黑蒜燉黑羽土雞湯', price:1400, qty:2},{name:'五更腸旺', price:290, qty:1}],
+   subtotal:3090, shipping:0, total:3090, pay_last5:'11223', status:'已付款', note:'', created_at:'2026-12-09T12:00:00Z'},
+];
+const DEMO_PRODUCTS = [
+  {id:'p1', sort:1, cat:'🍲 年節燉湯', name:'金華火腿干貝燉雞湯', descr:'✨ 群組限定優惠價', price:1500, stock_limit:50, sold:12, active:true},
+  {id:'p4', sort:4, cat:'🔥 圍爐熱銷', name:'豪華百福聚佛跳牆', descr:'✨ 群組限定優惠價', price:1300, stock_limit:100, sold:97, active:true},
+  {id:'p5', sort:5, cat:'🥢 經典手路菜', name:'御釀膠香滷豬腳', descr:'', price:430, stock_limit:null, sold:5, active:true},
+];
+const DEMO_SETTINGS = {
+  open:true, shipping_fee:230, free_threshold:3000,
+  bank_info:{bank:'（示範）某某銀行 812', account:'1234-5678-901234', holder:'包飯店'},
+  pickup_address:'高雄市○○區○○路 00 號（示範）',
+  pickup_dates:['2027-02-01','2027-02-02','2027-02-03','2027-02-04'],
+  notice:'下單後請完成匯款並回報帳號後五碼，店家對帳完成後訂單才算成立。'
+};
+
+/* ============ 登入 ============ */
+async function init(){
+  if(DEMO){ enter(); return; }
+  const {data:{session}} = await sb.auth.getSession();
+  if(session) enter(); else showLogin();
+}
+function showLogin(){ $('loginScr').style.display = 'block'; $('appScr').style.display = 'none'; }
+async function enter(){
+  $('loginScr').style.display = 'none'; $('appScr').style.display = 'block';
+  await loadAll();
+}
+$('lgBtn').addEventListener('click', async () => {
+  const err = $('lgErr'); err.style.display = 'none';
+  const {error} = await sb.auth.signInWithPassword({email: $('lgEmail').value.trim(), password: $('lgPw').value});
+  if(error){ err.textContent = '登入失敗：帳號或密碼錯誤'; err.style.display = 'block'; return; }
+  enter();
+});
+$('lgPw').addEventListener('keydown', e => { if(e.key === 'Enter') $('lgBtn').click(); });
+$('logoutBtn').addEventListener('click', async () => { if(!DEMO) await sb.auth.signOut(); location.reload(); });
+
+/* ============ 載入 ============ */
+async function loadAll(){
+  if(DEMO){
+    ORDERS = structuredClone(DEMO_ORDERS);
+    PRODUCTS = structuredClone(DEMO_PRODUCTS);
+    SETTINGS = structuredClone(DEMO_SETTINGS);
+  }else{
+    const [o, p, s] = await Promise.all([
+      sb.from('order_orders').select('*').order('created_at', {ascending:false}),
+      sb.from('order_products').select('*').order('sort'),
+      sb.from('order_settings').select('*')
+    ]);
+    if(o.error || p.error || s.error){
+      alert('載入失敗：' + (o.error || p.error || s.error).message + '\n（是否還沒在 Supabase 執行 supabase_setup.sql？）');
+      return;
+    }
+    ORDERS = o.data; PRODUCTS = p.data;
+    SETTINGS = {}; s.data.forEach(r => SETTINGS[r.key] = r.value);
+  }
+  renderOrders(); renderStats(); renderProducts(); renderSettings();
+}
+
+/* ============ 訂單 ============ */
+const STATUSES = ['全部','待付款','已回報','已付款','已出貨','已取消'];
+function renderChips(){
+  $('statusChips').innerHTML = STATUSES.map(s => {
+    const n = s === '全部' ? ORDERS.length : ORDERS.filter(o => o.status === s).length;
+    return `<button class="chip ${filterStatus===s?'on':''}" onclick="setFilter('${s}')">${s} ${n}</button>`;
+  }).join(' ');
+}
+window.setFilter = s => { filterStatus = s; renderOrders(); };
+function visibleOrders(){
+  const q = ($('searchBox').value || '').trim();
+  return ORDERS.filter(o =>
+    (filterStatus === '全部' || o.status === filterStatus) &&
+    (!q || o.cust_name.includes(q) || o.phone.includes(q) || o.order_no.includes(q)));
+}
+function fmtDate(d){
+  if(!d) return '—';
+  const dt = new Date(d + 'T00:00:00');
+  return `${dt.getMonth()+1}/${dt.getDate()}（${'日一二三四五六'[dt.getDay()]}）`;
+}
+function renderOrders(){
+  renderChips();
+  const list = visibleOrders();
+  if(list.length === 0){ $('orderList').innerHTML = '<div class="loading">沒有符合的訂單</div>'; return; }
+  $('orderList').innerHTML = list.map(o => `
+    <div class="ocard">
+      <div class="top">
+        <span class="no">#${o.order_no}</span>
+        <span class="st ${o.status}">${o.status}</span>
+        <b>${esc(o.cust_name)}</b>
+        <span>📞 ${esc(o.phone)}</span>
+        ${o.pay_last5 ? `<span class="last5">後五碼 ${esc(o.pay_last5)}</span>` : ''}
+      </div>
+      <div class="meta">${esc(o.method)}${o.address ? '｜' + esc(o.address) : ''}｜${fmtDate(o.pickup_date)}
+        ${o.note ? '｜備註：' + esc(o.note) : ''}</div>
+      <div class="items">${(o.items||[]).map(i => `${esc(i.name)} × ${i.qty}`).join('、')}
+        ＝ <span class="money">${fmt(o.total)}</span>${o.shipping > 0 ? `（含運 ${fmt(o.shipping)}）` : ''}</div>
+      <div class="acts">
+        ${['待付款','已回報'].includes(o.status) ? `<button class="ok" onclick="setStatus('${o.id}','已付款')">✅ 確認付款（成立）</button>` : ''}
+        ${o.status === '已付款' ? `<button class="ship" onclick="setStatus('${o.id}','已出貨')">📦 已出貨</button>` : ''}
+        ${o.status !== '已取消' ? `<button class="cancel" onclick="cancelOrder('${o.id}')">✖ 取消</button>`
+                                : `<button class="ok" onclick="setStatus('${o.id}','待付款')">↩ 恢復訂單</button>`}
+        <button class="print" onclick="printOrder('${o.id}')">🖨 列印訂購單</button>
+      </div>
+    </div>`).join('');
+}
+$('searchBox').addEventListener('input', renderOrders);
+
+window.setStatus = async (id, status) => {
+  const o = ORDERS.find(x => x.id === id);
+  if(DEMO){ o.status = status; renderOrders(); renderStats(); return; }
+  const {error} = await sb.from('order_orders').update({status}).eq('id', id);
+  if(error){ alert('更新失敗：' + error.message); return; }
+  await loadAll();
+};
+window.cancelOrder = async (id) => {
+  const o = ORDERS.find(x => x.id === id);
+  if(!confirm(`確定取消 #${o.order_no}（${o.cust_name}）的訂單？\n限量商品的數量會自動加回去。`)) return;
+  await setStatus(id, '已取消');
+};
+
+/* ============ 列印：單張訂購單 ============ */
+function orderBlockHTML(o){
+  const b = SETTINGS.bank_info || {};
+  return `
+  <div class="orderBlock">
+    <h1>包飯店 過年預購 訂購單</h1>
+    <div class="psub">訂單編號：#${esc(o.order_no)}　｜　列印日期：${new Date().toLocaleDateString('zh-TW')}</div>
+    <table class="meta">
+      <tr><td style="width:25%"><b>訂購人：</b>${esc(o.cust_name)}</td>
+          <td style="width:30%"><b>電話：</b>${esc(o.phone)}</td>
+          <td><b>狀態：</b>${esc(o.status)}${o.pay_last5 ? '（後五碼 ' + esc(o.pay_last5) + '）' : ''}</td></tr>
+      <tr><td><b>取貨方式：</b>${esc(o.method)}</td>
+          <td><b>日期：</b>${fmtDate(o.pickup_date)}</td>
+          <td>${o.address ? '<b>地址／門市：</b>' + esc(o.address) : ''}</td></tr>
+      ${o.note ? `<tr><td colspan="3"><b>備註：</b>${esc(o.note)}</td></tr>` : ''}
+    </table>
+    <table>
+      <tr><th>品項</th><th class="r" style="width:18%">單價</th><th class="r" style="width:12%">數量</th><th class="r" style="width:18%">小計</th></tr>
+      ${(o.items||[]).map(i => `<tr><td>${esc(i.name)}</td><td class="r">${fmt(i.price)}</td><td class="r">${i.qty}</td><td class="r">${fmt(i.price*i.qty)}</td></tr>`).join('')}
+      <tr><td colspan="3" class="r">商品小計</td><td class="r">${fmt(o.subtotal)}</td></tr>
+      <tr><td colspan="3" class="r">運費</td><td class="r">${o.shipping > 0 ? fmt(o.shipping) : '免運'}</td></tr>
+      <tr class="total"><td colspan="3" class="r">總計</td><td class="r">${fmt(o.total)}</td></tr>
+    </table>
+    <div class="foot">
+      匯款資訊:${esc(b.bank || '')}　${esc(b.account || '')}${b.holder ? '　戶名:' + esc(b.holder) : ''}<br><br>
+      客戶簽收：＿＿＿＿＿＿＿＿＿＿　　經手人：＿＿＿＿＿＿＿＿＿＿
+    </div>
+  </div>`;
+}
+window.printOrder = (id) => {
+  const o = ORDERS.find(x => x.id === id);
+  $('printArea').innerHTML = orderBlockHTML(o);
+  window.print();
+};
+
+/* ============ 列印：訂單總表 ============ */
+$('printListBtn').addEventListener('click', () => {
+  const list = visibleOrders();
+  $('printArea').innerHTML = `
+  <div>
+    <h1>包飯店 過年預購 訂單總表</h1>
+    <div class="psub">狀態：${filterStatus}　｜　共 ${list.length} 筆　｜　${new Date().toLocaleDateString('zh-TW')}</div>
+    <table>
+      <tr><th>單號</th><th>訂購人</th><th>電話</th><th>取貨</th><th>日期</th><th>品項</th><th class="r">總計</th><th>狀態</th></tr>
+      ${list.map(o => `<tr>
+        <td>#${esc(o.order_no)}</td><td>${esc(o.cust_name)}</td><td>${esc(o.phone)}</td>
+        <td>${esc(o.method)}</td><td>${fmtDate(o.pickup_date)}</td>
+        <td>${(o.items||[]).map(i => esc(i.name) + '×' + i.qty).join('、')}</td>
+        <td class="r">${fmt(o.total)}</td><td>${esc(o.status)}</td></tr>`).join('')}
+    </table>
+  </div>`;
+  window.print();
+});
+
+/* ============ 匯出 CSV ============ */
+$('csvBtn').addEventListener('click', () => {
+  const rows = [['單號','訂購人','電話','取貨方式','地址/門市','日期','品項明細','商品小計','運費','總計','後五碼','狀態','備註','下單時間']];
+  visibleOrders().forEach(o => rows.push([
+    o.order_no, o.cust_name, o.phone, o.method, o.address || '',
+    o.pickup_date || '', (o.items||[]).map(i => `${i.name}x${i.qty}`).join('、'),
+    o.subtotal, o.shipping, o.total, o.pay_last5 || '', o.status, o.note || '',
+    new Date(o.created_at).toLocaleString('zh-TW')
+  ]));
+  const csv = '﻿' + rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
+  a.download = `訂單明細_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+});
+
+/* ============ 生產統計 ============ */
+function statsData(){
+  const paidOnly = $('statsPaidOnly').checked;
+  const valid = ORDERS.filter(o => o.status !== '已取消' && (!paidOnly || ['已付款','已出貨'].includes(o.status)));
+  const map = {};
+  valid.forEach(o => (o.items||[]).forEach(i => {
+    if(!map[i.name]) map[i.name] = {qty:0, amt:0};
+    map[i.name].qty += i.qty; map[i.name].amt += i.price * i.qty;
+  }));
+  return {valid, map};
+}
+function renderStats(){
+  const {valid, map} = statsData();
+  const totalAmt = valid.reduce((s,o) => s + Number(o.total), 0);
+  $('statTop').innerHTML = `
+    <div class="statCard"><div class="n">訂單數（不含已取消）</div><div class="v">${valid.length} 筆</div></div>
+    <div class="statCard"><div class="n">金額合計</div><div class="v">${fmt(totalAmt)}</div></div>
+    ${PRODUCTS.filter(p => p.stock_limit != null).map(p => `
+      <div class="statCard"><div class="n">${esc(p.name)}</div>
+        <div class="v">剩 ${Math.max(p.stock_limit - p.sold, 0)} 份</div>
+        <div class="s">限量 ${p.stock_limit}｜已訂 ${p.sold}</div></div>`).join('')}`;
+  const names = Object.keys(map);
+  $('statsTable').innerHTML = names.length === 0 ? '<div class="loading">還沒有訂單</div>' : `
+    <table class="tbl">
+      <tr><th>品項</th><th>總份數</th><th>金額</th></tr>
+      ${names.map(n => `<tr><td>${esc(n)}</td><td><b>${map[n].qty}</b> 份</td><td>${fmt(map[n].amt)}</td></tr>`).join('')}
+    </table>`;
+}
+$('statsPaidOnly').addEventListener('change', renderStats);
+$('printStatsBtn').addEventListener('click', () => {
+  const {valid, map} = statsData();
+  $('printArea').innerHTML = `
+  <div>
+    <h1>包飯店 過年預購 生產統計</h1>
+    <div class="psub">${$('statsPaidOnly').checked ? '只含已付款／已出貨' : '含所有未取消訂單'}　｜　共 ${valid.length} 筆　｜　${new Date().toLocaleDateString('zh-TW')}</div>
+    <table>
+      <tr><th>品項</th><th class="r">總份數</th><th class="r">金額</th></tr>
+      ${Object.entries(map).map(([n,v]) => `<tr><td>${esc(n)}</td><td class="r">${v.qty}</td><td class="r">${fmt(v.amt)}</td></tr>`).join('')}
+    </table>
+  </div>`;
+  window.print();
+});
+
+/* ============ 商品 ============ */
+function renderProducts(){
+  $('productTable').innerHTML = `
+  <table class="tbl">
+    <tr><th>品項</th><th>價格</th><th>限量</th><th>已訂</th><th>狀態</th><th></th></tr>
+    ${PRODUCTS.map(p => `
+    <tr>
+      <td><b>${esc(p.name)}</b><div class="hint">${esc(p.cat)}</div></td>
+      <td><input id="pp_${p.id}" type="number" value="${p.price}"></td>
+      <td><input id="pl_${p.id}" type="number" value="${p.stock_limit ?? ''}" placeholder="不限"></td>
+      <td>${p.sold}${p.stock_limit != null ? ` / ${p.stock_limit}` : ''}</td>
+      <td>${p.active ? '✅ 上架中' : '🚫 已下架'}</td>
+      <td style="white-space:nowrap">
+        <button class="abtn" style="padding:6px 12px" onclick="saveProduct('${p.id}')">儲存</button>
+        <button class="abtn gray" style="padding:6px 12px" onclick="toggleProduct('${p.id}')">${p.active ? '下架' : '上架'}</button>
+      </td>
+    </tr>`).join('')}
+  </table>`;
+}
+window.saveProduct = async (id) => {
+  const price = Number($('pp_' + id).value);
+  const lim = $('pl_' + id).value.trim();
+  const stock_limit = lim === '' ? null : Number(lim);
+  if(DEMO){ alert('預覽模式不會儲存'); return; }
+  const {error} = await sb.from('order_products').update({price, stock_limit}).eq('id', id);
+  if(error){ alert('儲存失敗：' + error.message); return; }
+  await loadAll();
+};
+window.toggleProduct = async (id) => {
+  const p = PRODUCTS.find(x => x.id === id);
+  if(DEMO){ p.active = !p.active; renderProducts(); return; }
+  const {error} = await sb.from('order_products').update({active: !p.active}).eq('id', id);
+  if(error){ alert('更新失敗：' + error.message); return; }
+  await loadAll();
+};
+
+/* ============ 設定 ============ */
+function renderSettings(){
+  const b = SETTINGS.bank_info || {};
+  $('setOpen').checked = String(SETTINGS.open) !== 'false';
+  $('setBank').value = b.bank || '';
+  $('setAcct').value = b.account || '';
+  $('setHolder').value = b.holder || '';
+  $('setPickup').value = SETTINGS.pickup_address || '';
+  $('setDates').value = (SETTINGS.pickup_dates || []).join('\n');
+  $('setFee').value = SETTINGS.shipping_fee ?? 230;
+  $('setFree').value = SETTINGS.free_threshold ?? 3000;
+  $('setNotice').value = SETTINGS.notice || '';
+}
+$('saveSettingsBtn').addEventListener('click', async () => {
+  const dates = $('setDates').value.split('\n').map(s => s.trim()).filter(Boolean);
+  const bad = dates.find(d => !/^\d{4}-\d{2}-\d{2}$/.test(d));
+  if(bad){ alert(`日期格式不對：「${bad}」\n請用 2027-02-01 這種格式，一行一個`); return; }
+  const payload = [
+    {key:'open',           value: $('setOpen').checked},
+    {key:'bank_info',      value: {bank:$('setBank').value.trim(), account:$('setAcct').value.trim(), holder:$('setHolder').value.trim()}},
+    {key:'pickup_address', value: $('setPickup').value.trim()},
+    {key:'pickup_dates',   value: dates},
+    {key:'shipping_fee',   value: Number($('setFee').value) || 230},
+    {key:'free_threshold', value: Number($('setFree').value) || 3000},
+    {key:'notice',         value: $('setNotice').value.trim()},
+  ];
+  if(DEMO){ $('saveMsg').textContent = '預覽模式不會儲存'; return; }
+  const {error} = await sb.from('order_settings').upsert(payload);
+  if(error){ alert('儲存失敗：' + error.message); return; }
+  $('saveMsg').textContent = '✅ 已儲存';
+  setTimeout(() => $('saveMsg').textContent = '', 3000);
+  await loadAll();
+});
+
+/* ============ tabs ============ */
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === t.dataset.pane));
+}));
+
+init();
+</script>
+</body>
+</html>
