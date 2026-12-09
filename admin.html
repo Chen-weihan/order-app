@@ -138,6 +138,7 @@ table.tbl{width:100%; border-collapse:collapse; background:#fff; border:1px soli
   <button id="logoutBtn">登出</button>
 </header>
 <div class="wrap">
+  <div id="msgBar" style="display:none; border-radius:10px; padding:10px 14px; margin-top:12px; font-weight:700; font-size:.95rem"></div>
   <div class="tabs">
     <button class="tab on" data-pane="paneOrders">📋 訂單</button>
     <button class="tab" data-pane="paneStats">📊 生產統計</button>
@@ -275,7 +276,7 @@ async function loadAll(){
       sb.from('order_settings').select('*')
     ]);
     if(o.error || p.error || s.error){
-      alert('載入失敗：' + (o.error || p.error || s.error).message + '\n（是否還沒在 Supabase 執行 supabase_setup.sql？）');
+      msg('載入失敗：' + (o.error || p.error || s.error).message + '（是否還沒在 Supabase 執行 supabase_setup.sql？）');
       return;
     }
     ORDERS = o.data; PRODUCTS = p.data;
@@ -324,7 +325,7 @@ function renderOrders(){
       <div class="acts">
         ${['待付款','已回報'].includes(o.status) ? `<button class="ok" onclick="setStatus('${o.id}','已付款')">✅ 確認付款（成立）</button>` : ''}
         ${o.status === '已付款' ? `<button class="ship" onclick="setStatus('${o.id}','已出貨')">📦 已出貨</button>` : ''}
-        ${o.status !== '已取消' ? `<button class="cancel" onclick="cancelOrder('${o.id}')">✖ 取消</button>`
+        ${o.status !== '已取消' ? `<button class="cancel" id="cx_${o.id}" onclick="cancelOrder('${o.id}')">✖ 取消</button>`
                                 : `<button class="ok" onclick="setStatus('${o.id}','待付款')">↩ 恢復訂單</button>`}
         <button class="print" onclick="printOrder('${o.id}')">🖨 列印訂購單</button>
       </div>
@@ -332,17 +333,37 @@ function renderOrders(){
 }
 $('searchBox').addEventListener('input', renderOrders);
 
+function msg(text, ok){
+  const bar = $('msgBar');
+  bar.textContent = text;
+  bar.style.display = 'block';
+  bar.style.background = ok ? '#E3F2E8' : '#FDEBE6';
+  bar.style.color = ok ? 'var(--ok)' : 'var(--red-dark)';
+  clearTimeout(msg._t);
+  msg._t = setTimeout(() => bar.style.display = 'none', 5000);
+}
 window.setStatus = async (id, status) => {
   const o = ORDERS.find(x => x.id === id);
   if(DEMO){ o.status = status; renderOrders(); renderStats(); return; }
   const {error} = await sb.from('order_orders').update({status}).eq('id', id);
-  if(error){ alert('更新失敗：' + error.message); return; }
+  if(error){ msg('更新失敗：' + error.message); return; }
   await loadAll();
+  msg(`#${o.order_no} 已更新為「${status}」`, true);
 };
-window.cancelOrder = async (id) => {
-  const o = ORDERS.find(x => x.id === id);
-  if(!confirm(`確定取消 #${o.order_no}（${o.cust_name}）的訂單？\n限量商品的數量會自動加回去。`)) return;
-  await setStatus(id, '已取消');
+/* 取消改成「按兩次」確認，不用彈出視窗（有些瀏覽器會擋彈窗） */
+window.cancelOrder = (id) => {
+  const b = $('cx_' + id);
+  if(!b) return;
+  if(!b.dataset.arm){
+    b.dataset.arm = '1';
+    b.textContent = '❗ 再按一次，確定取消';
+    b.style.background = 'var(--red)';
+    b.style.borderColor = 'var(--red)';
+    b.style.color = '#fff';
+    setTimeout(() => { const x = $('cx_' + id); if(x && x.dataset.arm) renderOrders(); }, 5000);
+    return;
+  }
+  setStatus(id, '已取消');
 };
 
 /* ============ 列印：單張訂購單 ============ */
@@ -481,17 +502,19 @@ window.saveProduct = async (id) => {
   const price = Number($('pp_' + id).value);
   const lim = $('pl_' + id).value.trim();
   const stock_limit = lim === '' ? null : Number(lim);
-  if(DEMO){ alert('預覽模式不會儲存'); return; }
+  if(DEMO){ msg('預覽模式不會儲存'); return; }
   const {error} = await sb.from('order_products').update({price, stock_limit}).eq('id', id);
-  if(error){ alert('儲存失敗：' + error.message); return; }
+  if(error){ msg('儲存失敗：' + error.message); return; }
   await loadAll();
+  msg('商品已儲存', true);
 };
 window.toggleProduct = async (id) => {
   const p = PRODUCTS.find(x => x.id === id);
   if(DEMO){ p.active = !p.active; renderProducts(); return; }
   const {error} = await sb.from('order_products').update({active: !p.active}).eq('id', id);
-  if(error){ alert('更新失敗：' + error.message); return; }
+  if(error){ msg('更新失敗：' + error.message); return; }
   await loadAll();
+  msg(p.active ? `「${p.name}」已下架` : `「${p.name}」已重新上架`, true);
 };
 
 /* ============ 設定 ============ */
@@ -510,7 +533,7 @@ function renderSettings(){
 $('saveSettingsBtn').addEventListener('click', async () => {
   const dates = $('setDates').value.split('\n').map(s => s.trim()).filter(Boolean);
   const bad = dates.find(d => !/^\d{4}-\d{2}-\d{2}$/.test(d));
-  if(bad){ alert(`日期格式不對：「${bad}」\n請用 2027-02-01 這種格式，一行一個`); return; }
+  if(bad){ msg(`日期格式不對：「${bad}」，請用 2027-02-01 這種格式，一行一個`); return; }
   const payload = [
     {key:'open',           value: $('setOpen').checked},
     {key:'bank_info',      value: {bank:$('setBank').value.trim(), account:$('setAcct').value.trim(), holder:$('setHolder').value.trim()}},
@@ -522,7 +545,7 @@ $('saveSettingsBtn').addEventListener('click', async () => {
   ];
   if(DEMO){ $('saveMsg').textContent = '預覽模式不會儲存'; return; }
   const {error} = await sb.from('order_settings').upsert(payload);
-  if(error){ alert('儲存失敗：' + error.message); return; }
+  if(error){ msg('儲存失敗：' + error.message); return; }
   $('saveMsg').textContent = '✅ 已儲存';
   setTimeout(() => $('saveMsg').textContent = '', 3000);
   await loadAll();

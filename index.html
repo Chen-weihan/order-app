@@ -516,7 +516,7 @@ $('toConfirmBtn').addEventListener('click', () => {
   const ship = shippingOf(selMethod, st);
   $('confirmBox').innerHTML = orderSummaryHTML(items, st, ship, {
     name: $('fName').value.trim(), phone: $('fPhone').value.trim(),
-    method: selMethod, address: $('fAddr').value.trim(),
+    method: selMethod, address: selMethod === '自取' ? '' : $('fAddr').value.trim(),
     date: selDate, note: $('fNote').value.trim()
   });
   show('scrConfirm');
@@ -532,7 +532,7 @@ $('submitBtn').addEventListener('click', async () => {
     p_name: $('fName').value.trim(),
     p_phone: $('fPhone').value.trim(),
     p_method: selMethod,
-    p_address: $('fAddr').value.trim(),
+    p_address: selMethod === '自取' ? '' : $('fAddr').value.trim(),
     p_pickup_date: selDate || null,
     p_items: cartItems().map(i => ({id: i.id, qty: i.qty})),
     p_note: $('fNote').value.trim()
@@ -646,6 +646,7 @@ $('lkBtn').addEventListener('click', async () => {
                  placeholder="匯款後輸入帳號後五碼" style="font-size:1rem; padding:10px">
           <button class="btn main" style="margin-top:8px; padding:12px"
                   onclick="lkReport('${o.order_no}','${phone.replace(/'/g,'')}')">送出後五碼</button>
+          <div id="lkm_${o.order_no}" style="display:none; border-radius:10px; padding:10px 12px; margin-top:8px; font-weight:700; font-size:.9rem"></div>
         </div>` : ''}
         ${o.pay_last5 ? `<div class="hint" style="margin-top:6px">已回報後五碼：${o.pay_last5}</div>` : ''}
       </div>`).join('');
@@ -656,15 +657,21 @@ $('lkBtn').addEventListener('click', async () => {
 });
 window.lkReport = async function(orderNo, phone){
   const v = ($('lk5_' + orderNo).value || '').trim();
-  if(!/^\d{5}$/.test(v)){ alert('請輸入 5 位數字'); return; }
+  const box = $('lkm_' + orderNo);
+  const show = (t, ok) => {
+    box.textContent = t; box.style.display = 'block';
+    box.style.background = ok ? '#E3F2E8' : '#FDEBE6';
+    box.style.color = ok ? 'var(--ok)' : 'var(--red-dark)';
+  };
+  if(!/^\d{5}$/.test(v)){ show('⚠️ 請輸入 5 位數字'); return; }
   try{
     if(!DEMO){
       const {data, error} = await sb.rpc('report_last5', {p_order_no: orderNo, p_phone: phone, p_last5: v});
       if(error) throw error;
     }
-    alert('✅ 已收到！店家對帳後訂單就成立了');
-    $('lkBtn').click();
-  }catch(e){ alert('⚠️ ' + cleanErr(e)); }
+    show('✅ 已收到！店家對帳後訂單就成立了', true);
+    setTimeout(() => $('lkBtn').click(), 1500);
+  }catch(e){ show('⚠️ ' + cleanErr(e)); }
 };
 
 loadData();
