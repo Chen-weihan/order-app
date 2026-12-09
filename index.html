@@ -210,7 +210,8 @@ input.last5{
 
     <div id="dateBlock">
       <label class="fl">取貨／出貨日期 <span class="req">＊</span></label>
-      <div class="dateOpts" id="dateOpts"></div>
+      <input class="ft" type="date" id="fDate">
+      <div class="hint" id="dateHint"></div>
     </div>
 
     <label class="fl">備註（可不填）</label>
@@ -304,7 +305,8 @@ const DEMO_SETTINGS = {
   open:true, shipping_fee:230, free_threshold:3000,
   bank_info:{bank:'（示範）某某銀行 812', account:'1234-5678-901234', holder:'包飯店'},
   pickup_address:'高雄市○○區○○路 00 號（示範地址）',
-  pickup_dates:['2027-02-01','2027-02-02','2027-02-03','2027-02-04'],
+  pickup_start:'2026-12-11', pickup_end:'2027-01-31',
+  pickup_excluded:['2027-01-24'], shipping_deadline:'2027-01-27',
   notice:'下單後請完成匯款並回報帳號後五碼，店家對帳完成後訂單才算成立。'
 };
 
@@ -452,20 +454,31 @@ const METHODS = [
 function fee(){ return Number(SETTINGS.shipping_fee ?? 230); }
 function freeTh(){ return Number(SETTINGS.free_threshold ?? 3000); }
 let selMethod = '';
-let selDate = '';
 
+/* 日期規則：pickup_start ~ pickup_end，排除 pickup_excluded；宅配/店到店最晚 shipping_deadline */
+function todayStr(){
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function dateRule(){
+  const start = SETTINGS.pickup_start || todayStr();
+  return {
+    min: start > todayStr() ? start : todayStr(),
+    max: SETTINGS.pickup_end || '',
+    excluded: SETTINGS.pickup_excluded || [],
+    shipDeadline: SETTINGS.shipping_deadline || ''
+  };
+}
 function renderFormStatics(){
-  // 日期
-  const dates = SETTINGS.pickup_dates || [];
-  $('dateOpts').innerHTML = dates.map(d => {
-    const dt = new Date(d + 'T00:00:00');
-    const w = '日一二三四五六'[dt.getDay()];
-    return `<button type="button" class="dateOpt" data-d="${d}">${dt.getMonth()+1}/${dt.getDate()}（${w}）</button>`;
-  }).join('');
-  document.querySelectorAll('.dateOpt').forEach(b => b.addEventListener('click', () => {
-    selDate = b.dataset.d;
-    document.querySelectorAll('.dateOpt').forEach(x => x.classList.toggle('sel', x === b));
-  }));
+  const r = dateRule();
+  const f = $('fDate');
+  f.min = r.min;
+  if(r.max) f.max = r.max;
+  let hints = [];
+  if(r.max) hints.push(`最後取貨日 ${fmtDate(r.max)}`);
+  r.excluded.forEach(d => hints.push(`${fmtDate(d)} 無法取貨及送貨`));
+  if(r.shipDeadline) hints.push(`宅配、店到店最晚 ${fmtDate(r.shipDeadline)} 寄出`);
+  $('dateHint').textContent = hints.join('｜');
 }
 function renderMethods(){
   const st = subtotal();
@@ -520,7 +533,14 @@ function validateForm(){
   if(!selMethod) return '請選擇取貨方式';
   if((selMethod === '外送' || selMethod === '黑貓宅配' || selMethod === '7-11店到店') && !$('fAddr').value.trim())
     return selMethod === '7-11店到店' ? '請填寫 7-11 門市名稱' : '請填寫收件地址';
-  if((SETTINGS.pickup_dates || []).length > 0 && !selDate) return '請選擇取貨／出貨日期';
+  const d = $('fDate').value;
+  const r = dateRule();
+  if(!d) return '請選擇取貨／出貨日期';
+  if(d < r.min) return '這個日期太早了，請重新選日期';
+  if(r.max && d > r.max) return `最後取貨日是 ${fmtDate(r.max)}，請重新選日期`;
+  if(r.excluded.includes(d)) return `${fmtDate(d)} 當天無法取貨及送貨，請改選其他日子`;
+  if((selMethod === '黑貓宅配' || selMethod === '7-11店到店') && r.shipDeadline && d > r.shipDeadline)
+    return `宅配、店到店最晚 ${fmtDate(r.shipDeadline)} 寄出，請改選這天以前的日期`;
   return '';
 }
 function fmtDate(d){
@@ -556,7 +576,7 @@ $('toConfirmBtn').addEventListener('click', () => {
   $('confirmBox').innerHTML = orderSummaryHTML(items, st, ship, {
     name: $('fName').value.trim(), phone: $('fPhone').value.trim(),
     method: selMethod, address: selMethod === '自取' ? '' : $('fAddr').value.trim(),
-    date: selDate, note: $('fNote').value.trim()
+    date: $('fDate').value, note: $('fNote').value.trim()
   });
   show('scrConfirm');
 });
@@ -572,7 +592,7 @@ $('submitBtn').addEventListener('click', async () => {
     p_phone: $('fPhone').value.trim(),
     p_method: selMethod,
     p_address: selMethod === '自取' ? '' : $('fAddr').value.trim(),
-    p_pickup_date: selDate || null,
+    p_pickup_date: $('fDate').value || null,
     p_items: cartItems().map(i => ({id: i.id, qty: i.qty, flavor: i.flavor})),
     p_note: $('fNote').value.trim()
   };
@@ -588,7 +608,7 @@ $('submitBtn').addEventListener('click', async () => {
       result = data;
     }
     lastOrder = {...result, phone: payload.p_phone, items: cartItems(),
-                 method: selMethod, address: payload.p_address, date: selDate,
+                 method: selMethod, address: payload.p_address, date: payload.p_pickup_date,
                  name: payload.p_name, note: payload.p_note};
     renderDone();
     cart = {};

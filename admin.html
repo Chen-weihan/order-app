@@ -187,8 +187,14 @@ table.tbl{width:100%; border-collapse:collapse; background:#fff; border:1px soli
       <input id="setHolder">
       <label>自取地點與時間</label>
       <textarea id="setPickup" rows="2" placeholder="例如：高雄市〇〇區〇〇路00號，每日 10:00–18:00"></textarea>
-      <label>取貨／出貨日期（一行一個，格式 2027-02-01）</label>
-      <textarea id="setDates" rows="4"></textarea>
+      <label>開始接受取貨／出貨的日期</label>
+      <input id="setDateStart" type="date">
+      <label>最後取貨日</label>
+      <input id="setDateEnd" type="date">
+      <label>無法取貨／送貨的日子（可多個，用逗號分隔，格式 2027-01-24）</label>
+      <input id="setExcluded" placeholder="2027-01-24">
+      <label>宅配／店到店最後寄件日</label>
+      <input id="setShipDeadline" type="date">
       <label>運費（黑貓／7-11 未滿額時）</label>
       <input id="setFee" type="number" inputmode="numeric">
       <label>免運／外送門檻</label>
@@ -239,7 +245,8 @@ const DEMO_SETTINGS = {
   open:true, shipping_fee:230, free_threshold:3000,
   bank_info:{bank:'（示範）某某銀行 812', account:'1234-5678-901234', holder:'包飯店'},
   pickup_address:'高雄市○○區○○路 00 號（示範）',
-  pickup_dates:['2027-02-01','2027-02-02','2027-02-03','2027-02-04'],
+  pickup_start:'2026-12-11', pickup_end:'2027-01-31',
+  pickup_excluded:['2027-01-24'], shipping_deadline:'2027-01-27',
   notice:'下單後請完成匯款並回報帳號後五碼，店家對帳完成後訂單才算成立。'
 };
 
@@ -525,23 +532,29 @@ function renderSettings(){
   $('setAcct').value = b.account || '';
   $('setHolder').value = b.holder || '';
   $('setPickup').value = SETTINGS.pickup_address || '';
-  $('setDates').value = (SETTINGS.pickup_dates || []).join('\n');
+  $('setDateStart').value = SETTINGS.pickup_start || '';
+  $('setDateEnd').value = SETTINGS.pickup_end || '';
+  $('setExcluded').value = (SETTINGS.pickup_excluded || []).join(', ');
+  $('setShipDeadline').value = SETTINGS.shipping_deadline || '';
   $('setFee').value = SETTINGS.shipping_fee ?? 230;
   $('setFree').value = SETTINGS.free_threshold ?? 3000;
   $('setNotice').value = SETTINGS.notice || '';
 }
 $('saveSettingsBtn').addEventListener('click', async () => {
-  const dates = $('setDates').value.split('\n').map(s => s.trim()).filter(Boolean);
-  const bad = dates.find(d => !/^\d{4}-\d{2}-\d{2}$/.test(d));
-  if(bad){ msg(`日期格式不對：「${bad}」，請用 2027-02-01 這種格式，一行一個`); return; }
+  const excluded = $('setExcluded').value.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean);
+  const bad = excluded.find(d => !/^\d{4}-\d{2}-\d{2}$/.test(d));
+  if(bad){ msg(`日期格式不對：「${bad}」，請用 2027-01-24 這種格式`); return; }
   const payload = [
-    {key:'open',           value: $('setOpen').checked},
-    {key:'bank_info',      value: {bank:$('setBank').value.trim(), account:$('setAcct').value.trim(), holder:$('setHolder').value.trim()}},
-    {key:'pickup_address', value: $('setPickup').value.trim()},
-    {key:'pickup_dates',   value: dates},
-    {key:'shipping_fee',   value: Number($('setFee').value) || 230},
-    {key:'free_threshold', value: Number($('setFree').value) || 3000},
-    {key:'notice',         value: $('setNotice').value.trim()},
+    {key:'open',              value: $('setOpen').checked},
+    {key:'bank_info',         value: {bank:$('setBank').value.trim(), account:$('setAcct').value.trim(), holder:$('setHolder').value.trim()}},
+    {key:'pickup_address',    value: $('setPickup').value.trim()},
+    {key:'pickup_start',      value: $('setDateStart').value || ''},
+    {key:'pickup_end',        value: $('setDateEnd').value || ''},
+    {key:'pickup_excluded',   value: excluded},
+    {key:'shipping_deadline', value: $('setShipDeadline').value || ''},
+    {key:'shipping_fee',      value: Number($('setFee').value) || 230},
+    {key:'free_threshold',    value: Number($('setFree').value) || 3000},
+    {key:'notice',            value: $('setNotice').value.trim()},
   ];
   if(DEMO){ $('saveMsg').textContent = '預覽模式不會儲存'; return; }
   const {error} = await sb.from('order_settings').upsert(payload);
