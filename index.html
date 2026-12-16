@@ -690,7 +690,7 @@ async function sendOrderEmail(o){
     const message =
 `${o.name} 您好：
 
-已收到您的訂單，明細如下：
+感謝您向「包飯店」訂購年菜滷味，以下是您的訂單內容：
 
 訂單編號：#${o.order_no}
 ${lines}
@@ -701,21 +701,26 @@ ${lines}
 取貨方式：${o.method}${o.address ? '｜' + o.address : ''}
 取貨／出貨日期：${o.date || ''}
 ${o.note ? '備註：' + o.note + '\n' : ''}
-請完成匯款並回報帳號後五碼，店家確認收款後訂單才算成立。
-匯款資訊：${b.bank || ''}　${b.account || ''}${b.holder ? '　戶名：' + b.holder : ''}
+【匯款資訊】
+${b.bank || ''}　${b.account || ''}${b.holder ? '　戶名：' + b.holder : ''}
+匯款完成後，請到訂單查詢頁回報帳號後五碼，
+店家對帳完成後，訂單即正式成立。
 
-🔍 查詢訂單／回報後五碼／取消訂單，請點這裡：
+訂單查詢頁面（查詢、回報後五碼、取消訂單）：
 https://chen-weihan.github.io/order-app/?lookup=1
-（輸入您的聯絡電話 ${o.phone} 即可查詢）
+輸入訂購時填寫的聯絡電話即可查詢。
 
-包飯店 敬上`;
+──────────
+包飯店｜滷味・鴨肉熟食
+自取地點：${SETTINGS.pickup_address || ''}${SETTINGS.pickup_hours ? '（' + SETTINGS.pickup_hours + '）' : ''}
+此信由訂單系統自動發送，如有疑問請直接回覆本信。`;
     await fetch('https://api.emailjs.com/api/v1.0/email/send', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
         service_id: cfg.service_id, template_id: cfg.template_id, user_id: cfg.public_key,
         template_params: {
           to_email: o.email,
-          subject: `【包飯店】已收到您的訂單 #${o.order_no}，請完成匯款`,
+          subject: `包飯店年菜預購｜訂單 #${o.order_no} 已收到`,
           message
         }
       })

@@ -394,7 +394,7 @@ async function sendPaidEmail(o){
     const message =
 `${o.cust_name} 您好：
 
-已收到您的匯款，訂單正式成立！
+已收到您的匯款，訂單正式成立，我們會依下列資訊為您備貨：
 
 訂單編號：#${o.order_no}
 ${lines}
@@ -403,13 +403,16 @@ ${lines}
 取貨方式：${o.method}${o.address ? '｜' + o.address : ''}
 取貨／出貨日期：${fmtDate(o.pickup_date)}
 
-🔍 隨時查詢訂單狀態，請點這裡：
+訂單查詢頁面：
 https://chen-weihan.github.io/order-app/?lookup=1
-（輸入您的聯絡電話 ${o.phone} 即可查詢）
+輸入訂購時填寫的聯絡電話即可查詢。
 
 感謝您的訂購，祝您新年愉快！
 
-包飯店 敬上`;
+──────────
+包飯店｜滷味・鴨肉熟食
+自取地點：${SETTINGS.pickup_address || ''}${SETTINGS.pickup_hours ? '（' + SETTINGS.pickup_hours + '）' : ''}
+此信由訂單系統自動發送，如有疑問請直接回覆本信。`;
     const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
