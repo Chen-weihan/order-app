@@ -264,7 +264,12 @@ async function enter(){
 $('lgBtn').addEventListener('click', async () => {
   const err = $('lgErr'); err.style.display = 'none';
   const {error} = await sb.auth.signInWithPassword({email: $('lgEmail').value.trim(), password: $('lgPw').value});
-  if(error){ err.textContent = '登入失敗：帳號或密碼錯誤'; err.style.display = 'block'; return; }
+  if(error){
+    err.textContent = /invalid login credentials/i.test(error.message || '')
+      ? '登入失敗：帳號或密碼錯誤'
+      : '⚠️ 連不上資料庫（可能在休眠中），不是密碼錯誤。請到 Supabase 按 Restore 喚醒專案後再試。';
+    err.style.display = 'block'; return;
+  }
   enter();
 });
 $('lgPw').addEventListener('keydown', e => { if(e.key === 'Enter') $('lgBtn').click(); });

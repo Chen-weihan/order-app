@@ -331,10 +331,21 @@ async function loadData(){
     SETTINGS = {};
     (sets || []).forEach(r => SETTINGS[r.key] = r.value);
   }catch(err){
-    DEMO = true;
-    $('demoBanner').style.display = 'block';
-    PRODUCTS = DEMO_PRODUCTS;
-    SETTINGS = DEMO_SETTINGS;
+    const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+    const wantDemo = new URLSearchParams(location.search).get('demo') === '1';
+    if(isLocal || wantDemo){
+      DEMO = true;
+      $('demoBanner').style.display = 'block';
+      PRODUCTS = DEMO_PRODUCTS;
+      SETTINGS = DEMO_SETTINGS;
+    }else{
+      // 正式網址連不上資料庫：明確告知，不進預覽模式，避免客人以為有下單成功
+      $('productList').innerHTML = `
+        <div class="loading">⚠️ 系統暫時無法連線<br>請過幾分鐘再試一次，或聯絡店家<br>
+          <button class="btn main" style="margin-top:20px" onclick="location.reload()">重新整理</button>
+        </div>`;
+      return;
+    }
   }
   renderMenu();
   renderFormStatics();
