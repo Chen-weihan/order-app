@@ -701,9 +701,12 @@ ${lines}
 取貨方式：${o.method}${o.address ? '｜' + o.address : ''}
 取貨／出貨日期：${o.date || ''}
 ${o.note ? '備註：' + o.note + '\n' : ''}
-請完成匯款並回到訂購網頁「查詢我的訂單」回報帳號後五碼，
-店家確認收款後訂單才算成立。
+請完成匯款並回報帳號後五碼，店家確認收款後訂單才算成立。
 匯款資訊：${b.bank || ''}　${b.account || ''}${b.holder ? '　戶名：' + b.holder : ''}
+
+🔍 查詢訂單／回報後五碼／取消訂單，請點這裡：
+https://chen-weihan.github.io/order-app/?lookup=1
+（輸入您的聯絡電話 ${o.phone} 即可查詢）
 
 包飯店 敬上`;
     await fetch('https://api.emailjs.com/api/v1.0/email/send', {
@@ -865,6 +868,8 @@ window.lkCancel = async function(orderNo, phone){
 };
 
 loadData();
+// 信件裡的「查詢訂單」連結會帶 ?lookup=1，直接打開查詢畫面
+if(new URLSearchParams(location.search).get('lookup') === '1') show('scrLookup');
 </script>
 </body>
 </html>
