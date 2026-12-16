@@ -347,7 +347,7 @@ function renderOrders(){
         ${o.email ? `<span>📧 ${esc(o.email)}</span>` : ''}
         ${o.pay_last5 ? `<span class="last5">後五碼 ${esc(o.pay_last5)}</span>` : ''}
       </div>
-      <div class="meta">${esc(o.method)}${o.address ? '｜' + esc(o.address) : ''}｜${fmtDate(o.pickup_date)}
+      <div class="meta">${esc(o.method)}${o.address ? '｜' + esc(o.address) : ''}｜${['黑貓宅配','7-11店到店'].includes(o.method) ? '期望到貨 ' : ''}${fmtDate(o.pickup_date)}${o.pickup_slot ? '｜' + esc(o.pickup_slot) : ''}
         ${o.note ? '｜備註：' + esc(o.note) : ''}</div>
       <div class="items">${(o.items||[]).map(i => `${esc(i.name)} × ${i.qty}`).join('、')}
         ＝ <span class="money">${fmt(o.total)}</span>${o.shipping > 0 ? `（含運 ${fmt(o.shipping)}）` : ''}</div>
@@ -401,7 +401,9 @@ ${lines}
 總計：$${Number(o.total).toLocaleString()}
 
 取貨方式：${o.method}${o.address ? '｜' + o.address : ''}
-取貨／出貨日期：${fmtDate(o.pickup_date)}
+${['黑貓宅配','7-11店到店'].includes(o.method)
+  ? '期望到貨日：' + fmtDate(o.pickup_date) + '（我們會於前一天安排寄出，物流繁忙期間送達可能有 1～2 天誤差）'
+  : (o.method === '外送' ? '外送' : '自取') + '日期：' + fmtDate(o.pickup_date) + (o.pickup_slot ? '　' + o.pickup_slot : '')}
 
 訂單查詢頁面：
 https://chen-weihan.github.io/order-app/?lookup=1
@@ -477,7 +479,7 @@ function orderBlockHTML(o){
           <td style="width:30%"><b>電話：</b>${esc(o.phone)}</td>
           <td><b>狀態：</b>${esc(o.status)}${o.pay_last5 ? '（後五碼 ' + esc(o.pay_last5) + '）' : ''}</td></tr>
       <tr><td><b>取貨方式：</b>${esc(o.method)}</td>
-          <td><b>日期：</b>${fmtDate(o.pickup_date)}</td>
+          <td><b>${['黑貓宅配','7-11店到店'].includes(o.method) ? '期望到貨日' : '日期'}：</b>${fmtDate(o.pickup_date)}${o.pickup_slot ? '　' + esc(o.pickup_slot) : ''}</td>
           <td>${o.address ? '<b>地址／門市：</b>' + esc(o.address) : ''}</td></tr>
       ${o.note ? `<tr><td colspan="3"><b>備註：</b>${esc(o.note)}</td></tr>` : ''}
     </table>
@@ -511,7 +513,7 @@ $('printListBtn').addEventListener('click', () => {
       <tr><th>單號</th><th>訂購人</th><th>電話</th><th>取貨</th><th>日期</th><th>品項</th><th class="r">總計</th><th>狀態</th></tr>
       ${list.map(o => `<tr>
         <td>#${esc(o.order_no)}</td><td>${esc(o.cust_name)}</td><td>${esc(o.phone)}</td>
-        <td>${esc(o.method)}</td><td>${fmtDate(o.pickup_date)}</td>
+        <td>${esc(o.method)}</td><td>${fmtDate(o.pickup_date)}${o.pickup_slot ? '<br>' + esc(o.pickup_slot) : ''}</td>
         <td>${(o.items||[]).map(i => esc(i.name) + '×' + i.qty).join('、')}</td>
         <td class="r">${fmt(o.total)}</td><td>${esc(o.status)}</td></tr>`).join('')}
     </table>
@@ -521,10 +523,10 @@ $('printListBtn').addEventListener('click', () => {
 
 /* ============ 匯出 CSV ============ */
 $('csvBtn').addEventListener('click', () => {
-  const rows = [['單號','訂購人','電話','Email','取貨方式','地址/門市','日期','品項明細','商品小計','運費','總計','後五碼','狀態','備註','下單時間']];
+  const rows = [['單號','訂購人','電話','Email','取貨方式','地址/門市','日期','時段','品項明細','商品小計','運費','總計','後五碼','狀態','備註','下單時間']];
   visibleOrders().forEach(o => rows.push([
     o.order_no, o.cust_name, o.phone, o.email || '', o.method, o.address || '',
-    o.pickup_date || '', (o.items||[]).map(i => `${i.name}x${i.qty}`).join('、'),
+    o.pickup_date || '', o.pickup_slot || '', (o.items||[]).map(i => `${i.name}x${i.qty}`).join('、'),
     o.subtotal, o.shipping, o.total, o.pay_last5 || '', o.status, o.note || '',
     new Date(o.created_at).toLocaleString('zh-TW')
   ]));

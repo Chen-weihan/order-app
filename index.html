@@ -217,9 +217,14 @@ input.last5{
     </div>
 
     <div id="dateBlock">
-      <label class="fl">取貨／出貨日期 <span class="req">＊</span></label>
+      <label class="fl" id="dateLabel">取貨／出貨日期 <span class="req">＊</span></label>
       <input class="ft" type="date" id="fDate">
       <div class="hint" id="dateHint"></div>
+    </div>
+
+    <div id="slotBlock" style="display:none">
+      <label class="fl">時段 <span class="req">＊</span></label>
+      <select class="ft" id="fSlot"></select>
     </div>
 
     <label class="fl">備註（可不填）</label>
@@ -493,9 +498,16 @@ function selfPickupDesc(){
   if(r.excluded.length) s += `<br><b style="color:var(--red)">⚠️ ${r.excluded.map(fmtDate).join('、')} 無法自取、送貨</b>`;
   return s;
 }
+function deliveryDesc(){
+  const r = dateRule();
+  let s = `限高雄地區，滿 ${fmt(delivTh())} 免費外送到府<br>需填寫外送地址`;
+  if(r.max) s += `<br>📅 最後送貨日 ${fmtDate(r.max)}`;
+  if(r.excluded.length) s += `<br><b style="color:var(--red)">⚠️ ${r.excluded.map(fmtDate).join('、')} 無法送貨</b>`;
+  return s;
+}
 const METHODS = [
   {v:'自取',       t:'🏠 自取',        d:() => selfPickupDesc()},
-  {v:'外送',       t:'🛵 外送到府',    d:() => `限高雄地區，滿 ${fmt(delivTh())} 免費外送到府<br>需填寫外送地址`, needAmt:true},
+  {v:'外送',       t:'🛵 外送到府',    d:() => deliveryDesc(), needAmt:true},
   {v:'黑貓宅配',   t:'🚚 黑貓宅配',    d:() => `滿 ${fmt(freeTh())} 免運，未滿加運費 ${fmt(fee())}<br>需填寫收件地址`},
   {v:'7-11店到店', t:'🏪 7-11 店到店（冷凍配送）', d:() => `滿 ${fmt(freeTh())} 免運，未滿加運費 ${fmt(fee())}<br>需填寫門市名稱`},
 ];
@@ -518,16 +530,51 @@ function dateRule(){
     shipDeadline: SETTINGS.shipping_deadline || ''
   };
 }
-function renderFormStatics(){
+/* 自取、外送的時段 */
+const SLOTS = ['11:00~12:00','12:00~13:00','13:00~14:00','14:00~15:00','15:00~16:00','16:00~17:00'];
+function isCourier(m){ return m === '黑貓宅配' || m === '7-11店到店'; }
+function addDays(dstr, n){
+  const dt = new Date(dstr + 'T00:00:00');
+  dt.setDate(dt.getDate() + n);
+  return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+}
+/* 依取貨方式決定日期規則：宅配選「期望到貨日」（寄件日＋1），自取/外送選日期＋時段 */
+function dateRuleFor(method){
   const r = dateRule();
+  if(isCourier(method)){
+    return {
+      min: addDays(r.min, 1),
+      max: r.shipDeadline ? addDays(r.shipDeadline, 1) : r.max,
+      excluded: []
+    };
+  }
+  return {min: r.min, max: r.max, excluded: r.excluded};
+}
+function renderDateArea(){
+  const courier = isCourier(selMethod);
+  const r = dateRuleFor(selMethod);
+  const label = selMethod === '自取' ? '自取日期'
+              : selMethod === '外送' ? '外送日期'
+              : courier ? '期望到貨日' : '取貨／出貨日期';
+  $('dateLabel').innerHTML = `${label} <span class="req">＊</span>`;
   const f = $('fDate');
   f.min = r.min;
-  if(r.max) f.max = r.max;
+  if(r.max) f.max = r.max; else f.removeAttribute('max');
   const lines = [];
   if(r.max) lines.push(`📅 可選日期：${fmtDate(r.min)} ～ ${fmtDate(r.max)}`);
-  if(r.excluded.length) lines.push(`⛔ ${r.excluded.map(fmtDate).join('、')} 無法取貨及送貨`);
-  if(r.shipDeadline) lines.push(`🚚 黑貓、7-11 最晚 ${fmtDate(r.shipDeadline)} 寄出`);
+  if(courier){
+    lines.push(`📦 包飯店會於您選擇的期望到貨日<b>前一天</b>安排寄出包裹`);
+    lines.push(`⚠️ 農曆年前為物流貨運繁盛期間，恕無法指定日期及送達時間，送達可能有 1～2 天誤差，請見諒`);
+  }else if(r.excluded.length){
+    lines.push(`⛔ ${r.excluded.map(fmtDate).join('、')} 無法${selMethod === '外送' ? '送貨' : selMethod === '自取' ? '自取' : '取貨及送貨'}`);
+  }
   $('dateHint').innerHTML = lines.map(l => `<div style="margin-top:4px">${l}</div>`).join('');
+  $('slotBlock').style.display = (selMethod === '自取' || selMethod === '外送') ? 'block' : 'none';
+}
+function renderFormStatics(){
+  $('fSlot').innerHTML = '<option value="">請選擇時段</option>' +
+    SLOTS.map(s => `<option value="${s}">${s}</option>`).join('');
+  renderDateArea();
 }
 function renderMethods(){
   const st = subtotal();
@@ -545,6 +592,7 @@ function renderMethods(){
     selMethod = r.value;
     renderMethods();
     renderAddr();
+    renderDateArea();
   }));
 }
 function renderAddr(){
@@ -586,13 +634,16 @@ function validateForm(){
     return selMethod === '7-11店到店' ? '請填寫 7-11 門市名稱'
          : selMethod === '外送' ? '請填寫外送地址' : '請填寫收件地址';
   const d = $('fDate').value;
-  const r = dateRule();
-  if(!d) return '請選擇取貨／出貨日期';
-  if(d < r.min) return '這個日期太早了，請重新選日期';
-  if(r.max && d > r.max) return `最後取貨日是 ${fmtDate(r.max)}，請重新選日期`;
-  if(r.excluded.includes(d)) return `${fmtDate(d)} 當天無法取貨及送貨，請改選其他日子`;
-  if((selMethod === '黑貓宅配' || selMethod === '7-11店到店') && r.shipDeadline && d > r.shipDeadline)
-    return `宅配、店到店最晚 ${fmtDate(r.shipDeadline)} 寄出，請改選這天以前的日期`;
+  const courier = isCourier(selMethod);
+  const r = dateRuleFor(selMethod);
+  if(!d) return courier ? '請選擇期望到貨日' : `請選擇${selMethod === '外送' ? '外送' : '自取'}日期`;
+  if(d < r.min) return courier ? `期望到貨日最早是 ${fmtDate(r.min)}，請重新選日期` : '這個日期太早了，請重新選日期';
+  if(r.max && d > r.max) return courier
+    ? `期望到貨日最晚是 ${fmtDate(r.max)}（最後寄件日的隔天），請重新選日期`
+    : `最後一天是 ${fmtDate(r.max)}，請重新選日期`;
+  if(!courier && r.excluded.includes(d))
+    return `${fmtDate(d)} 當天無法${selMethod === '外送' ? '送貨' : '自取'}，請改選其他日子`;
+  if((selMethod === '自取' || selMethod === '外送') && !$('fSlot').value) return '請選擇時段';
   return '';
 }
 function fmtDate(d){
@@ -612,7 +663,7 @@ function orderSummaryHTML(items, st, ship, info){
     <tr><td>電話</td><td class="r">${info.phone}</td></tr>
     <tr><td>取貨方式</td><td class="r">${info.method}</td></tr>
     ${info.address ? `<tr><td>${info.method==='7-11店到店'?'門市':'地址'}</td><td class="r">${info.address}</td></tr>` : ''}
-    <tr><td>日期</td><td class="r">${fmtDate(info.date)}</td></tr>
+    <tr><td>${isCourier(info.method) ? '期望到貨日' : '日期'}</td><td class="r">${fmtDate(info.date)}${info.slot ? '　' + info.slot : ''}</td></tr>
     ${info.note ? `<tr><td>備註</td><td class="r">${info.note}</td></tr>` : ''}`;
   }
   return `<table>${rows}${infoRows}</table>`;
@@ -628,7 +679,8 @@ $('toConfirmBtn').addEventListener('click', () => {
   $('confirmBox').innerHTML = orderSummaryHTML(items, st, ship, {
     name: $('fName').value.trim(), phone: $('fPhone').value.trim(),
     method: selMethod, address: selMethod === '自取' ? '' : $('fAddr').value.trim(),
-    date: $('fDate').value, note: $('fNote').value.trim()
+    date: $('fDate').value, slot: isCourier(selMethod) ? '' : $('fSlot').value,
+    note: $('fNote').value.trim()
   });
   show('scrConfirm');
 });
@@ -647,7 +699,8 @@ $('submitBtn').addEventListener('click', async () => {
     p_pickup_date: $('fDate').value || null,
     p_items: cartItems().map(i => ({id: i.id, qty: i.qty, flavor: i.flavor})),
     p_note: $('fNote').value.trim(),
-    p_email: $('fEmail').value.trim()
+    p_email: $('fEmail').value.trim(),
+    p_slot: isCourier(selMethod) ? '' : $('fSlot').value
   };
   try{
     let result;
@@ -662,7 +715,8 @@ $('submitBtn').addEventListener('click', async () => {
     }
     lastOrder = {...result, phone: payload.p_phone, items: cartItems(),
                  method: selMethod, address: payload.p_address, date: payload.p_pickup_date,
-                 name: payload.p_name, note: payload.p_note, email: payload.p_email};
+                 name: payload.p_name, note: payload.p_note, email: payload.p_email,
+                 slot: payload.p_slot};
     if(!DEMO && payload.p_email) sendOrderEmail(lastOrder); // 背景寄信，不影響畫面
     renderDone();
     cart = {};
@@ -699,7 +753,8 @@ ${lines}
 總計：$${Number(o.total).toLocaleString()}
 
 取貨方式：${o.method}${o.address ? '｜' + o.address : ''}
-取貨／出貨日期：${o.date || ''}
+${isCourier(o.method) ? '期望到貨日：' + (o.date || '') + '（我們會於前一天安排寄出，物流繁忙期間送達可能有 1～2 天誤差）'
+                      : (o.method === '外送' ? '外送' : '自取') + '日期：' + (o.date || '') + (o.slot ? '　' + o.slot : '')}
 ${o.note ? '備註：' + o.note + '\n' : ''}
 【匯款資訊】
 ${b.bank || ''}　${b.account || ''}${b.holder ? '　戶名：' + b.holder : ''}
@@ -733,7 +788,7 @@ function renderDone(){
   $('doneNo').textContent = lastOrder.order_no;
   $('doneBox').innerHTML = orderSummaryHTML(lastOrder.items, lastOrder.subtotal, lastOrder.shipping, {
     name: lastOrder.name, phone: lastOrder.phone, method: lastOrder.method,
-    address: lastOrder.address, date: lastOrder.date, note: lastOrder.note
+    address: lastOrder.address, date: lastOrder.date, slot: lastOrder.slot, note: lastOrder.note
   });
   const b = SETTINGS.bank_info || {};
   $('bankLines').innerHTML = `${b.bank || ''}${b.holder ? '｜戶名：' + b.holder : ''}`;
