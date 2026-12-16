@@ -27,6 +27,10 @@ header{
 }
 header h1{margin:0; font-size:1.5rem; letter-spacing:2px;}
 header .sub{font-size:.85rem; opacity:.92; margin-top:4px;}
+.deadline{
+  display:inline-block; margin-top:10px; background:#FFF4DC; color:var(--red-dark);
+  border-radius:99px; padding:7px 18px; font-size:.95rem; font-weight:800;
+}
 .lookupLink{
   display:inline-block; margin-top:10px; color:#fff; background:rgba(255,255,255,.18);
   border:1px solid rgba(255,255,255,.55); border-radius:99px;
@@ -176,6 +180,7 @@ input.last5{
 <header>
   <h1>🧧 包飯店 過年預購</h1>
   <div class="sub">群組限定 · 滷味熟食 · 年菜預購</div>
+  <div class="deadline" id="deadlineBar" style="display:none"></div>
   <a class="lookupLink" id="lookupLink">🔍 查詢我的訂單／回報匯款</a>
 </header>
 
@@ -215,7 +220,7 @@ input.last5{
     </div>
 
     <label class="fl">備註（可不填）</label>
-    <textarea class="ft" id="fNote" rows="2" placeholder="例如：豬腳切塊"></textarea>
+    <textarea class="ft" id="fNote" rows="2"></textarea>
 
     <div class="err" id="formErr"></div>
     <button class="btn main" id="toConfirmBtn" style="margin:20px 0">下一步：確認訂單</button>
@@ -289,24 +294,26 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let DEMO = false;
 const DEMO_PRODUCTS = [
-  {id:'d1', sort:1, cat:'🍲 年節燉湯',   name:'金華火腿干貝燉雞湯',   descr:'✨ 群組限定優惠價', price:1500, stock_limit:50,  sold:12, active:true},
-  {id:'d2', sort:2, cat:'🍲 年節燉湯',   name:'百菇黑蒜燉黑羽土雞湯', descr:'✨ 群組限定優惠價', price:1400, stock_limit:50,  sold:3,  active:true},
+  {id:'d1', sort:1, cat:'🍲 主廚燉湯',   name:'金華火腿干貝燉雞湯',   descr:'', price:1500, stock_limit:50,  sold:12, active:true},
+  {id:'d2', sort:2, cat:'🍲 主廚燉湯',   name:'百菇黑蒜燉黑羽土雞湯', descr:'', price:1400, stock_limit:50,  sold:3,  active:true},
   {id:'d3', sort:3, cat:'🍱 祭拜必備',   name:'包飯店三牲拜拜組',     descr:'黑羽土雞全雞、富貴魚、鹹豬肉（省去備料麻煩，誠意滿分！）', price:1300, stock_limit:null, sold:0, active:true},
-  {id:'d4', sort:4, cat:'🔥 圍爐熱銷',   name:'豪華百福聚佛跳牆',     descr:'✨ 群組限定優惠價', price:1300, stock_limit:100, sold:97, active:true},
+  {id:'d4', sort:4, cat:'🔥 圍爐熱銷',   name:'豪華百福聚佛跳牆',     descr:'', price:1300, stock_limit:100, sold:97, active:true},
   {id:'d5', sort:5, cat:'🥢 經典手路菜', name:'御釀膠香滷豬腳',       descr:'', price:430, stock_limit:null, sold:0, active:true},
   {id:'d6', sort:6, cat:'🥢 經典手路菜', name:'五更腸旺',             descr:'', price:290, stock_limit:null, sold:0, active:true},
-  {id:'d7', sort:7, cat:'🥢 經典手路菜', name:'金湯羊肉爐',           descr:'', price:690, stock_limit:null, sold:0, active:true},
-  {id:'d11', sort:11, cat:'🥘 經典醇滷', name:'滷米血', descr:'🔥 人氣TOP', price:80, stock_limit:null, sold:0, active:true, spec:'2片', has_spicy:true},
+  {id:'d7', sort:7, cat:'🥢 經典手路菜', name:'金湯藥燉羊肉爐',       descr:'', price:690, stock_limit:null, sold:0, active:true},
+  {id:'d11', sort:11, cat:'🥘 經典醇滷', name:'滷米血', descr:'', price:80, stock_limit:null, sold:0, active:true, spec:'2片', has_spicy:true},
   {id:'d18', sort:18, cat:'🥘 經典醇滷', name:'滷牛腱心', descr:'', price:260, stock_limit:null, sold:0, active:true, spec:'180g'},
-  {id:'d23', sort:23, cat:'🍖 獨門煙燻', name:'煙燻鴨翅', descr:'🏆 銷售冠軍', price:180, stock_limit:null, sold:0, active:true, spec:'5支', has_spicy:true},
-  {id:'d33', sort:33, cat:'🌶 乾鍋麻香', name:'乾鍋米血', descr:'👨‍🍳 主廚推薦', price:130, stock_limit:null, sold:0, active:true, spec:'250g'},
+  {id:'d23', sort:23, cat:'🍖 獨門煙燻', name:'煙燻鴨翅', descr:'', price:180, stock_limit:null, sold:0, active:true, spec:'5支', has_spicy:true},
+  {id:'d33', sort:33, cat:'🌶 乾鍋麻香', name:'乾鍋米血', descr:'', price:130, stock_limit:null, sold:0, active:true, spec:'250g'},
 ];
 const DEMO_SETTINGS = {
   open:true, shipping_fee:230, free_threshold:3000,
   bank_info:{bank:'（示範）某某銀行 812', account:'1234-5678-901234', holder:'包飯店'},
   pickup_address:'高雄市○○區○○路 00 號（示範地址）',
-  pickup_start:'2026-12-11', pickup_end:'2027-01-31',
-  pickup_excluded:['2027-01-24'], shipping_deadline:'2027-01-27',
+  pickup_hours:'平日上午10:00~17:00',
+  pickup_start:'2027-01-20', pickup_end:'2027-01-31',
+  pickup_excluded:['2027-01-23','2027-01-24'], shipping_deadline:'2027-01-27',
+  order_deadline:'2027-01-13', delivery_threshold:2500,
   notice:'下單後請完成匯款並回報帳號後五碼，店家對帳完成後訂單才算成立。'
 };
 
@@ -349,6 +356,23 @@ async function loadData(){
   }
   renderMenu();
   renderFormStatics();
+  renderDeadline();
+}
+/* 最後結單日：顯示在頁首；過了結單日就不給下單 */
+function orderClosed(){
+  return SETTINGS.order_deadline && todayStr() > SETTINGS.order_deadline;
+}
+function renderDeadline(){
+  if(!SETTINGS.order_deadline) return;
+  const d = SETTINGS.order_deadline;
+  const dt = new Date(d + 'T00:00:00');
+  const bar = $('deadlineBar');
+  bar.style.display = 'inline-block';
+  if(orderClosed()){
+    bar.textContent = '⛔ 已截止收單，感謝大家支持！';
+  }else{
+    bar.textContent = `⏰ 最後結單日：${dt.getFullYear()}年${dt.getMonth()+1}月${dt.getDate()}號（${'日一二三四五六'[dt.getDay()]}）`;
+  }
 }
 
 /* ---------- 畫面1：菜單 ----------
@@ -441,7 +465,8 @@ function updateBar(){
   const count = items.reduce((s,i) => s + i.qty, 0);
   $('barCount').textContent = count;
   $('barTotal').textContent = fmt(subtotal());
-  $('toFormBtn').disabled = count === 0;
+  $('toFormBtn').disabled = count === 0 || orderClosed();
+  if(orderClosed()) $('toFormBtn').textContent = '已截止收單';
 }
 
 /* ---------- 切換畫面 ---------- */
@@ -456,14 +481,24 @@ document.querySelectorAll('[data-back]').forEach(b =>
   b.addEventListener('click', () => show(b.dataset.back)));
 
 /* ---------- 畫面2：填資料 ---------- */
+function selfPickupDesc(){
+  const r = dateRule();
+  let s = '到店自取，不用運費';
+  if(SETTINGS.pickup_address) s += `<br>📍 取貨地址：${SETTINGS.pickup_address}`;
+  if(SETTINGS.pickup_hours)   s += `<br>🕙 取貨時間：${SETTINGS.pickup_hours}`;
+  if(SETTINGS.pickup_start && r.max) s += `<br>📅 取貨期間：${fmtDate(SETTINGS.pickup_start)} ～ ${fmtDate(r.max)}`;
+  if(r.excluded.length) s += `<br><b style="color:var(--red)">⚠️ ${r.excluded.map(fmtDate).join('、')} 無法自取、送貨</b>`;
+  return s;
+}
 const METHODS = [
-  {v:'自取',       t:'🏠 自取',        d:() => `到店自取，不用運費${SETTINGS.pickup_address ? '｜' + SETTINGS.pickup_address : ''}`},
-  {v:'外送',       t:'🛵 外送到府',    d:() => `限高雄地區，滿 ${fmt(freeTh())} 免費外送`, needAmt:true},
-  {v:'黑貓宅配',   t:'🚚 黑貓宅配',    d:() => `滿 ${fmt(freeTh())} 免運，未滿加運費 ${fmt(fee())}`},
-  {v:'7-11店到店', t:'🏪 7-11 店到店', d:() => `滿 ${fmt(freeTh())} 免運，未滿加運費 ${fmt(fee())}`},
+  {v:'自取',       t:'🏠 自取',        d:() => selfPickupDesc()},
+  {v:'外送',       t:'🛵 外送到府',    d:() => `限高雄地區，滿 ${fmt(delivTh())} 免費外送到府<br>需填寫外送地址`, needAmt:true},
+  {v:'黑貓宅配',   t:'🚚 黑貓宅配',    d:() => `滿 ${fmt(freeTh())} 免運，未滿加運費 ${fmt(fee())}<br>需填寫收件地址`},
+  {v:'7-11店到店', t:'🏪 7-11 店到店（冷凍配送）', d:() => `滿 ${fmt(freeTh())} 免運，未滿加運費 ${fmt(fee())}<br>需填寫門市名稱`},
 ];
 function fee(){ return Number(SETTINGS.shipping_fee ?? 230); }
 function freeTh(){ return Number(SETTINGS.free_threshold ?? 3000); }
+function delivTh(){ return Number(SETTINGS.delivery_threshold ?? 2500); }
 let selMethod = '';
 
 /* 日期規則：pickup_start ~ pickup_end，排除 pickup_excluded；宅配/店到店最晚 shipping_deadline */
@@ -485,17 +520,17 @@ function renderFormStatics(){
   const f = $('fDate');
   f.min = r.min;
   if(r.max) f.max = r.max;
-  let hints = [];
-  if(r.max) hints.push(`最後取貨日 ${fmtDate(r.max)}`);
-  r.excluded.forEach(d => hints.push(`${fmtDate(d)} 無法取貨及送貨`));
-  if(r.shipDeadline) hints.push(`宅配、店到店最晚 ${fmtDate(r.shipDeadline)} 寄出`);
-  $('dateHint').textContent = hints.join('｜');
+  const lines = [];
+  if(r.max) lines.push(`📅 可選日期：${fmtDate(r.min)} ～ ${fmtDate(r.max)}`);
+  if(r.excluded.length) lines.push(`⛔ ${r.excluded.map(fmtDate).join('、')} 無法取貨及送貨`);
+  if(r.shipDeadline) lines.push(`🚚 黑貓、7-11 最晚 ${fmtDate(r.shipDeadline)} 寄出`);
+  $('dateHint').innerHTML = lines.map(l => `<div style="margin-top:4px">${l}</div>`).join('');
 }
 function renderMethods(){
   const st = subtotal();
   $('methodOpts').innerHTML = METHODS.map(m => {
-    const disabled = m.needAmt && st < freeTh();
-    const extra = disabled ? `<div class="d" style="color:var(--red)">滿 ${fmt(freeTh())} 才能外送（目前 ${fmt(st)}）</div>` : '';
+    const disabled = m.needAmt && st < delivTh();
+    const extra = disabled ? `<div class="d" style="color:var(--red)">滿 ${fmt(delivTh())} 才能外送（目前 ${fmt(st)}）</div>` : '';
     return `
     <label class="opt ${selMethod===m.v?'sel':''} ${disabled?'disabled':''}">
       <input type="radio" name="method" value="${m.v}" ${selMethod===m.v?'checked':''} ${disabled?'disabled':''}>
@@ -513,7 +548,7 @@ function renderAddr(){
   const blk = $('addrBlock');
   if(selMethod === '外送' || selMethod === '黑貓宅配'){
     blk.style.display = 'block';
-    $('addrLabel').innerHTML = '收件地址 <span class="req">＊</span>';
+    $('addrLabel').innerHTML = (selMethod === '外送' ? '外送地址' : '收件地址') + ' <span class="req">＊</span>';
     $('fAddr').placeholder = '請輸入完整地址';
     $('addrHint').textContent = selMethod === '外送' ? '限高雄地區' : '';
   }else if(selMethod === '7-11店到店'){
@@ -543,7 +578,8 @@ function validateForm(){
   if(!/^[0-9\-() ]{8,}$/.test(phone)) return '請填寫正確的聯絡電話';
   if(!selMethod) return '請選擇取貨方式';
   if((selMethod === '外送' || selMethod === '黑貓宅配' || selMethod === '7-11店到店') && !$('fAddr').value.trim())
-    return selMethod === '7-11店到店' ? '請填寫 7-11 門市名稱' : '請填寫收件地址';
+    return selMethod === '7-11店到店' ? '請填寫 7-11 門市名稱'
+         : selMethod === '外送' ? '請填寫外送地址' : '請填寫收件地址';
   const d = $('fDate').value;
   const r = dateRule();
   if(!d) return '請選擇取貨／出貨日期';

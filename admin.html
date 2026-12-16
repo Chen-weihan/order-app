@@ -185,8 +185,12 @@ table.tbl{width:100%; border-collapse:collapse; background:#fff; border:1px soli
       <input id="setAcct" placeholder="例如：1234-5678-901234">
       <label>戶名（可不填）</label>
       <input id="setHolder">
-      <label>自取地點與時間</label>
-      <textarea id="setPickup" rows="2" placeholder="例如：高雄市〇〇區〇〇路00號，每日 10:00–18:00"></textarea>
+      <label>最後結單日（過了這天客人就不能下單）</label>
+      <input id="setOrderDeadline" type="date">
+      <label>自取地址</label>
+      <input id="setPickup" placeholder="例如：高雄市仁武區鳳仁路270-3號">
+      <label>自取時間說明</label>
+      <input id="setPickupHours" placeholder="例如：平日上午10:00~17:00">
       <label>開始接受取貨／出貨的日期</label>
       <input id="setDateStart" type="date">
       <label>最後取貨日</label>
@@ -197,8 +201,10 @@ table.tbl{width:100%; border-collapse:collapse; background:#fff; border:1px soli
       <input id="setShipDeadline" type="date">
       <label>運費（黑貓／7-11 未滿額時）</label>
       <input id="setFee" type="number" inputmode="numeric">
-      <label>免運／外送門檻</label>
+      <label>黑貓／7-11 免運門檻</label>
       <input id="setFree" type="number" inputmode="numeric">
+      <label>外送門檻（高雄地區滿額免費外送）</label>
+      <input id="setDeliv" type="number" inputmode="numeric">
       <label>頁面上方的公告文字</label>
       <textarea id="setNotice" rows="2"></textarea>
       <br><br>
@@ -338,7 +344,8 @@ function renderOrders(){
         ${['待付款','已回報'].includes(o.status) ? `<button class="ok" onclick="setStatus('${o.id}','已付款')">✅ 確認付款（成立）</button>` : ''}
         ${o.status === '已付款' ? `<button class="ship" onclick="setStatus('${o.id}','已出貨')">📦 已出貨</button>` : ''}
         ${o.status !== '已取消' ? `<button class="cancel" id="cx_${o.id}" onclick="cancelOrder('${o.id}')">✖ 取消</button>`
-                                : `<button class="ok" onclick="setStatus('${o.id}','待付款')">↩ 恢復訂單</button>`}
+                                : `<button class="ok" onclick="setStatus('${o.id}','待付款')">↩ 恢復訂單</button>
+                                   <button class="cancel" id="del_${o.id}" onclick="delOrder('${o.id}')">🗑 移除紀錄</button>`}
         <button class="print" onclick="printOrder('${o.id}')">🖨 列印訂購單</button>
       </div>
     </div>`).join('');
@@ -376,6 +383,28 @@ window.cancelOrder = (id) => {
     return;
   }
   setStatus(id, '已取消');
+};
+
+/* 永久移除「已取消」的訂單紀錄：按兩次確認 */
+window.delOrder = async (id) => {
+  const b = $('del_' + id);
+  if(!b) return;
+  if(!b.dataset.arm){
+    b.dataset.arm = '1';
+    b.textContent = '❗ 再按一次，永久移除';
+    b.style.background = 'var(--red)';
+    b.style.borderColor = 'var(--red)';
+    b.style.color = '#fff';
+    setTimeout(() => { const x = $('del_' + id); if(x && x.dataset.arm) renderOrders(); }, 5000);
+    return;
+  }
+  const o = ORDERS.find(x => x.id === id);
+  if(o.status !== '已取消'){ msg('只能移除「已取消」的訂單'); return; }
+  if(DEMO){ ORDERS = ORDERS.filter(x => x.id !== id); renderOrders(); renderStats(); return; }
+  const {error} = await sb.from('order_orders').delete().eq('id', id);
+  if(error){ msg('移除失敗：' + error.message); return; }
+  await loadAll();
+  msg(`#${o.order_no} 的紀錄已移除`, true);
 };
 
 /* ============ 列印：單張訂購單 ============ */
@@ -537,6 +566,9 @@ function renderSettings(){
   $('setAcct').value = b.account || '';
   $('setHolder').value = b.holder || '';
   $('setPickup').value = SETTINGS.pickup_address || '';
+  $('setPickupHours').value = SETTINGS.pickup_hours || '';
+  $('setOrderDeadline').value = SETTINGS.order_deadline || '';
+  $('setDeliv').value = SETTINGS.delivery_threshold ?? 2500;
   $('setDateStart').value = SETTINGS.pickup_start || '';
   $('setDateEnd').value = SETTINGS.pickup_end || '';
   $('setExcluded').value = (SETTINGS.pickup_excluded || []).join(', ');
@@ -553,6 +585,9 @@ $('saveSettingsBtn').addEventListener('click', async () => {
     {key:'open',              value: $('setOpen').checked},
     {key:'bank_info',         value: {bank:$('setBank').value.trim(), account:$('setAcct').value.trim(), holder:$('setHolder').value.trim()}},
     {key:'pickup_address',    value: $('setPickup').value.trim()},
+    {key:'pickup_hours',      value: $('setPickupHours').value.trim()},
+    {key:'order_deadline',    value: $('setOrderDeadline').value || ''},
+    {key:'delivery_threshold', value: Number($('setDeliv').value) || 2500},
     {key:'pickup_start',      value: $('setDateStart').value || ''},
     {key:'pickup_end',        value: $('setDateEnd').value || ''},
     {key:'pickup_excluded',   value: excluded},
