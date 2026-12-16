@@ -543,6 +543,26 @@ function statsData(){
   }));
   return {valid, map};
 }
+/* 全產品統計列：照菜單順序列出所有商品（沒人訂的也列、顯示 0），分類做小標，口味分開列 */
+function statsRows(map){
+  const rows = [];
+  const seen = new Set();
+  let lastCat = null;
+  PRODUCTS.forEach(p => {
+    if(p.cat !== lastCat){ rows.push({cat: p.cat}); lastCat = p.cat; }
+    const variants = p.has_spicy ? [p.name + '（原味）', p.name + '（辣味）'] : [p.name];
+    variants.forEach(n => {
+      seen.add(n);
+      const v = map[n] || {qty: 0, amt: 0};
+      rows.push({name: n, qty: v.qty, amt: v.amt});
+    });
+  });
+  // 訂單裡有、但商品表已改名／刪除的舊品項，附在最後避免漏算
+  Object.keys(map).filter(n => !seen.has(n)).forEach(n => {
+    rows.push({name: n + '（舊品項）', qty: map[n].qty, amt: map[n].amt});
+  });
+  return rows;
+}
 function renderStats(){
   const {valid, map} = statsData();
   const totalAmt = valid.reduce((s,o) => s + Number(o.total), 0);
@@ -553,11 +573,13 @@ function renderStats(){
       <div class="statCard"><div class="n">${esc(p.name)}</div>
         <div class="v">剩 ${Math.max(p.stock_limit - p.sold, 0)} 份</div>
         <div class="s">限量 ${p.stock_limit}｜已訂 ${p.sold}</div></div>`).join('')}`;
-  const names = Object.keys(map);
-  $('statsTable').innerHTML = names.length === 0 ? '<div class="loading">還沒有訂單</div>' : `
+  const rows = statsRows(map);
+  $('statsTable').innerHTML = `
     <table class="tbl">
       <tr><th>品項</th><th>總份數</th><th>金額</th></tr>
-      ${names.map(n => `<tr><td>${esc(n)}</td><td><b>${map[n].qty}</b> 份</td><td>${fmt(map[n].amt)}</td></tr>`).join('')}
+      ${rows.map(r => r.cat !== undefined
+        ? `<tr><td colspan="3" style="background:#F6F1E7; font-weight:800">${esc(r.cat)}</td></tr>`
+        : `<tr${r.qty === 0 ? ' style="color:#b5b0a6"' : ''}><td>${esc(r.name)}</td><td><b>${r.qty}</b> 份</td><td>${fmt(r.amt)}</td></tr>`).join('')}
     </table>`;
 }
 $('statsPaidOnly').addEventListener('change', renderStats);
@@ -569,7 +591,9 @@ $('printStatsBtn').addEventListener('click', () => {
     <div class="psub">${$('statsPaidOnly').checked ? '只含已付款／已出貨' : '含所有未取消訂單'}　｜　共 ${valid.length} 筆　｜　${new Date().toLocaleDateString('zh-TW')}</div>
     <table>
       <tr><th>品項</th><th class="r">總份數</th><th class="r">金額</th></tr>
-      ${Object.entries(map).map(([n,v]) => `<tr><td>${esc(n)}</td><td class="r">${v.qty}</td><td class="r">${fmt(v.amt)}</td></tr>`).join('')}
+      ${statsRows(map).map(r => r.cat !== undefined
+        ? `<tr><td colspan="3" style="background:#f0f0f0; font-weight:900">${esc(r.cat)}</td></tr>`
+        : `<tr><td>${esc(r.name)}</td><td class="r">${r.qty}</td><td class="r">${fmt(r.amt)}</td></tr>`).join('')}
     </table>
   </div>`;
   window.print();
