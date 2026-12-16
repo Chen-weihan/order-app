@@ -508,9 +508,13 @@ function deliveryDesc(){
 const METHODS = [
   {v:'自取',       t:'🏠 自取',        d:() => selfPickupDesc()},
   {v:'外送',       t:'🛵 外送到府',    d:() => deliveryDesc(), needAmt:true},
-  {v:'黑貓宅配',   t:'🚚 黑貓宅配',    d:() => `滿 ${fmt(freeTh())} 免運，未滿加運費 ${fmt(fee())}<br>需填寫收件地址`},
-  {v:'7-11店到店', t:'🏪 7-11 店到店（冷凍配送）', d:() => `滿 ${fmt(freeTh())} 免運，未滿加運費 ${fmt(fee())}<br>需填寫門市名稱`},
+  {v:'黑貓宅配',   t:'🚚 黑貓宅配',    d:() => `滿 ${fmt(freeTh())} 免運，未滿加運費 ${fmt(fee())}<br>需填寫收件地址${shipDeadlineNote()}`},
+  {v:'7-11店到店', t:'🏪 7-11 店到店（冷凍配送）', d:() => `滿 ${fmt(freeTh())} 免運，未滿加運費 ${fmt(fee())}<br>需填寫門市名稱${shipDeadlineNote()}`},
 ];
+function shipDeadlineNote(){
+  const d = SETTINGS.shipping_deadline;
+  return d ? `<br><b style="color:var(--red)">⚠️ 最後寄件日為 ${fmtDate(d)}</b>` : '';
+}
 function fee(){ return Number(SETTINGS.shipping_fee ?? 230); }
 function freeTh(){ return Number(SETTINGS.free_threshold ?? 3000); }
 function delivTh(){ return Number(SETTINGS.delivery_threshold ?? 2500); }
