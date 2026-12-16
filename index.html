@@ -495,7 +495,7 @@ function selfPickupDesc(){
   if(SETTINGS.pickup_address) s += `<br>📍 取貨地址：${SETTINGS.pickup_address}`;
   if(SETTINGS.pickup_hours)   s += `<br>🕙 取貨時間：${SETTINGS.pickup_hours}`;
   if(SETTINGS.pickup_start && r.max) s += `<br>📅 取貨期間：${fmtDate(SETTINGS.pickup_start)} ～ ${fmtDate(r.max)}`;
-  if(r.excluded.length) s += `<br><b style="color:var(--red)">⚠️ ${r.excluded.map(fmtDate).join('、')} 無法自取、送貨</b>`;
+  if(r.excluded.length) s += `<br><b style="color:var(--red)">⚠️ ${r.excluded.map(fmtDate).join('、')} 無法自取</b>`;
   return s;
 }
 function deliveryDesc(){
