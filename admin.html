@@ -207,7 +207,17 @@ table.tbl{width:100%; border-collapse:collapse; background:#fff; border:1px soli
       <input id="setDeliv" type="number" inputmode="numeric">
       <label>頁面上方的公告文字</label>
       <textarea id="setNotice" rows="2"></textarea>
-      <br><br>
+      <div style="margin-top:18px; padding-top:14px; border-top:2px dashed #ddd">
+        <b>📧 Email 通知設定（EmailJS）</b>
+        <div class="hint" style="margin:4px 0 8px">三格都填好才會寄信；留空就不寄。申請方式請問 Claude。</div>
+        <label>Service ID</label>
+        <input id="setEjsService" placeholder="例如：service_xxxxxxx">
+        <label>Template ID</label>
+        <input id="setEjsTemplate" placeholder="例如：template_xxxxxxx">
+        <label>Public Key</label>
+        <input id="setEjsKey" placeholder="例如：AbCdEfGh123456789">
+      </div>
+      <br>
       <button class="abtn" id="saveSettingsBtn">💾 儲存設定</button>
       <span class="hint" id="saveMsg" style="margin-left:10px"></span>
     </div>
@@ -334,6 +344,7 @@ function renderOrders(){
         <span class="st ${o.status}">${o.status}</span>
         <b>${esc(o.cust_name)}</b>
         <span>📞 ${esc(o.phone)}</span>
+        ${o.email ? `<span>📧 ${esc(o.email)}</span>` : ''}
         ${o.pay_last5 ? `<span class="last5">後五碼 ${esc(o.pay_last5)}</span>` : ''}
       </div>
       <div class="meta">${esc(o.method)}${o.address ? '｜' + esc(o.address) : ''}｜${fmtDate(o.pickup_date)}
@@ -366,9 +377,49 @@ window.setStatus = async (id, status) => {
   if(DEMO){ o.status = status; renderOrders(); renderStats(); return; }
   const {error} = await sb.from('order_orders').update({status}).eq('id', id);
   if(error){ msg('更新失敗：' + error.message); return; }
+  let mailNote = '';
+  if(status === '已付款' && o.email){
+    mailNote = (await sendPaidEmail(o)) ? '，已寄確認信給客人' : '（確認信寄送失敗，請檢查設定裡的 EmailJS）';
+  }
   await loadAll();
-  msg(`#${o.order_no} 已更新為「${status}」`, true);
+  msg(`#${o.order_no} 已更新為「${status}」${mailNote}`, true);
 };
+
+/* 收款確認通知信（客人有填 Email 且 EmailJS 設定齊全才寄） */
+async function sendPaidEmail(o){
+  try{
+    const cfg = SETTINGS.emailjs || {};
+    if(!cfg.service_id || !cfg.template_id || !cfg.public_key) return false;
+    const lines = (o.items || []).map(i => `・${i.name} × ${i.qty}`).join('\n');
+    const message =
+`${o.cust_name} 您好：
+
+已收到您的匯款，訂單正式成立！
+
+訂單編號：#${o.order_no}
+${lines}
+總計：$${Number(o.total).toLocaleString()}
+
+取貨方式：${o.method}${o.address ? '｜' + o.address : ''}
+取貨／出貨日期：${fmtDate(o.pickup_date)}
+
+感謝您的訂購，祝您新年愉快！
+
+包飯店 敬上`;
+    const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        service_id: cfg.service_id, template_id: cfg.template_id, user_id: cfg.public_key,
+        template_params: {
+          to_email: o.email,
+          subject: `【包飯店】訂單 #${o.order_no} 付款確認，訂單成立`,
+          message
+        }
+      })
+    });
+    return res.ok;
+  }catch(e){ return false; }
+}
 /* 取消改成「按兩次」確認，不用彈出視窗（有些瀏覽器會擋彈窗） */
 window.cancelOrder = (id) => {
   const b = $('cx_' + id);
@@ -463,9 +514,9 @@ $('printListBtn').addEventListener('click', () => {
 
 /* ============ 匯出 CSV ============ */
 $('csvBtn').addEventListener('click', () => {
-  const rows = [['單號','訂購人','電話','取貨方式','地址/門市','日期','品項明細','商品小計','運費','總計','後五碼','狀態','備註','下單時間']];
+  const rows = [['單號','訂購人','電話','Email','取貨方式','地址/門市','日期','品項明細','商品小計','運費','總計','後五碼','狀態','備註','下單時間']];
   visibleOrders().forEach(o => rows.push([
-    o.order_no, o.cust_name, o.phone, o.method, o.address || '',
+    o.order_no, o.cust_name, o.phone, o.email || '', o.method, o.address || '',
     o.pickup_date || '', (o.items||[]).map(i => `${i.name}x${i.qty}`).join('、'),
     o.subtotal, o.shipping, o.total, o.pay_last5 || '', o.status, o.note || '',
     new Date(o.created_at).toLocaleString('zh-TW')
@@ -576,6 +627,10 @@ function renderSettings(){
   $('setFee').value = SETTINGS.shipping_fee ?? 230;
   $('setFree').value = SETTINGS.free_threshold ?? 3000;
   $('setNotice').value = SETTINGS.notice || '';
+  const ej = SETTINGS.emailjs || {};
+  $('setEjsService').value = ej.service_id || '';
+  $('setEjsTemplate').value = ej.template_id || '';
+  $('setEjsKey').value = ej.public_key || '';
 }
 $('saveSettingsBtn').addEventListener('click', async () => {
   const excluded = $('setExcluded').value.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean);
@@ -595,6 +650,7 @@ $('saveSettingsBtn').addEventListener('click', async () => {
     {key:'shipping_fee',      value: Number($('setFee').value) || 230},
     {key:'free_threshold',    value: Number($('setFree').value) || 3000},
     {key:'notice',            value: $('setNotice').value.trim()},
+    {key:'emailjs',           value: {service_id: $('setEjsService').value.trim(), template_id: $('setEjsTemplate').value.trim(), public_key: $('setEjsKey').value.trim()}},
   ];
   if(DEMO){ $('saveMsg').textContent = '預覽模式不會儲存'; return; }
   const {error} = await sb.from('order_settings').upsert(payload);

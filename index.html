@@ -204,6 +204,9 @@ input.last5{
     <label class="fl">聯絡電話 <span class="req">＊</span></label>
     <input class="ft" id="fPhone" placeholder="請輸入手機號碼" inputmode="tel" autocomplete="tel">
 
+    <label class="fl">Email（選填）</label>
+    <input class="ft" id="fEmail" placeholder="填了會寄訂單通知信，可不填" inputmode="email" autocomplete="email">
+
     <label class="fl">取貨方式 <span class="req">＊</span></label>
     <div class="opts" id="methodOpts"></div>
 
@@ -576,6 +579,8 @@ function validateForm(){
   const phone = $('fPhone').value.trim();
   if(!name) return '請填寫訂購人姓名';
   if(!/^[0-9\-() ]{8,}$/.test(phone)) return '請填寫正確的聯絡電話';
+  const email = $('fEmail').value.trim();
+  if(email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'Email 格式不正確（也可以留空不填）';
   if(!selMethod) return '請選擇取貨方式';
   if((selMethod === '外送' || selMethod === '黑貓宅配' || selMethod === '7-11店到店') && !$('fAddr').value.trim())
     return selMethod === '7-11店到店' ? '請填寫 7-11 門市名稱'
@@ -641,7 +646,8 @@ $('submitBtn').addEventListener('click', async () => {
     p_address: selMethod === '自取' ? '' : $('fAddr').value.trim(),
     p_pickup_date: $('fDate').value || null,
     p_items: cartItems().map(i => ({id: i.id, qty: i.qty, flavor: i.flavor})),
-    p_note: $('fNote').value.trim()
+    p_note: $('fNote').value.trim(),
+    p_email: $('fEmail').value.trim()
   };
   try{
     let result;
@@ -656,7 +662,8 @@ $('submitBtn').addEventListener('click', async () => {
     }
     lastOrder = {...result, phone: payload.p_phone, items: cartItems(),
                  method: selMethod, address: payload.p_address, date: payload.p_pickup_date,
-                 name: payload.p_name, note: payload.p_note};
+                 name: payload.p_name, note: payload.p_note, email: payload.p_email};
+    if(!DEMO && payload.p_email) sendOrderEmail(lastOrder); // 背景寄信，不影響畫面
     renderDone();
     cart = {};
     show('scrDone');
@@ -671,6 +678,46 @@ $('submitBtn').addEventListener('click', async () => {
 function cleanErr(e){
   const m = (e && e.message) || String(e);
   return m.replace(/^.*?exception[: ]*/i, '');
+}
+
+/* ---------- 下單完成通知信（EmailJS，選填 Email 才寄；設定沒填就靜默跳過） ---------- */
+async function sendOrderEmail(o){
+  try{
+    const cfg = SETTINGS.emailjs || {};
+    if(!cfg.service_id || !cfg.template_id || !cfg.public_key) return;
+    const b = SETTINGS.bank_info || {};
+    const lines = o.items.map(i => `・${i.name} × ${i.qty}　$${(i.price*i.qty).toLocaleString()}`).join('\n');
+    const message =
+`${o.name} 您好：
+
+已收到您的訂單，明細如下：
+
+訂單編號：#${o.order_no}
+${lines}
+商品小計：$${Number(o.subtotal).toLocaleString()}
+運費：${o.shipping > 0 ? '$' + Number(o.shipping).toLocaleString() : '免運'}
+總計：$${Number(o.total).toLocaleString()}
+
+取貨方式：${o.method}${o.address ? '｜' + o.address : ''}
+取貨／出貨日期：${o.date || ''}
+${o.note ? '備註：' + o.note + '\n' : ''}
+請完成匯款並回到訂購網頁「查詢我的訂單」回報帳號後五碼，
+店家確認收款後訂單才算成立。
+匯款資訊：${b.bank || ''}　${b.account || ''}${b.holder ? '　戶名：' + b.holder : ''}
+
+包飯店 敬上`;
+    await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        service_id: cfg.service_id, template_id: cfg.template_id, user_id: cfg.public_key,
+        template_params: {
+          to_email: o.email,
+          subject: `【包飯店】已收到您的訂單 #${o.order_no}，請完成匯款`,
+          message
+        }
+      })
+    });
+  }catch(e){ /* 寄信失敗不影響下單 */ }
 }
 
 /* ---------- 畫面4：完成 ---------- */
